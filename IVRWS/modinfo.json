@@ -4,7 +4,7 @@
 		"modid": "immersivevrweightsim",
 		"name": "I.V.R.W.S: Immersive VR Weight Simulation",
 		"authors": ["Lucille 'bookstar' Easton"],
-		"description": "An addon for the VR mod VR Story which adds full weight simulation to held items such as tools and weapons, making weapons and items feel more like their real life counterparts in VR. IMPORTANT: This mod requires the VR Story mod and not the VVR mod on the mod db. You can get the VR Story mod from : https://vr-ry.com/",
+		"description": "full weight simulation to held items such as tools and weapons, making weapons and items feel more like their real life counterparts in VR. IMPORTANT: This mod requires the VR Story mod and not the VVR mod on the mod db. You can get the VR Story mod from : https://vr-ry.com/",
 		"version": "0.1-alpha",
 		"iconpath":"assets/icon.png",
 		"dependencies": {
