@@ -1,0 +1,233 @@
+using System;
+using System.Numerics;
+using Vintagestory.API.Client;
+using Vintagestory.API.MathTools;
+
+namespace IVRWS.Velocity
+{
+    /// <summary>
+    /// Simulates inertia on the drawn hands. Each hand is a damped spring, both for position and
+    /// rotation, pulled toward the real controller's grip pose. The lag between the simulated pose
+    /// and the controller goes to VR Story as a hand offset every frame.
+    ///
+    /// Everything runs in room space (metres, Y up), as VR Story's offsets are room-space.
+    /// Runs at EnumRenderStage.Before, order 0 (after VR Story writes poses at -200).
+    /// </summary>
+    internal sealed class InertiaRenderer : IRenderer
+    {
+        public const string OffsetId = "ivrws-inertia";
+
+        private const float SubStep = 1f / 240f;   // fixed step for stable integration
+        private const int MaxSubSteps = 12;
+
+        private readonly VrBridge vr;
+        private readonly Func<InertiaConfig> config;
+        private readonly HandSim[] hands = { new HandSim(false), new HandSim(true) };
+
+        private readonly Vec3f grip = new Vec3f();
+        private readonly float[] gripRot = new float[4];
+        private readonly Vec3f push = new Vec3f();
+        private readonly Vec3f offset = new Vec3f();
+        private readonly float[] turn = new float[4];
+        private int recenters = -1;
+
+        public double RenderOrder => 0;
+        public int RenderRange => 0;
+
+        public InertiaRenderer(VrBridge vr, Func<InertiaConfig> config)
+        {
+            this.vr = vr;
+            this.config = config;
+        }
+
+        /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
+        public float GetLag(bool rightHand) => hands[rightHand ? 1 : 0].Lag;
+
+        public void OnRenderFrame(float dt, EnumRenderStage stage)
+        {
+            var cfg = config();
+            bool recentered = vr.RecenterCount != recenters;
+            recenters = vr.RecenterCount;
+
+            foreach (var h in hands)
+            {
+                bool active = ShouldSimulate(h.Right, cfg);
+
+                // No pose (no session / untracked) or nothing to fade out: drop the offset.
+                if (!vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot) || (!active && !h.Started))
+                {
+                    Stop(h);
+                    continue;
+                }
+
+                var targetPos = new Vector3(grip.X, grip.Y, grip.Z);
+                var targetRot = Quaternion.Normalize(new Quaternion(gripRot[0], gripRot[1], gripRot[2], gripRot[3]));
+
+                if (!h.Started)
+                {
+                    // Starting fresh: spring at the controller, effect fades in from zero.
+                    ResetState(h, targetPos, targetRot);
+                    h.Weight = 0;
+                    h.Started = true;
+                }
+                else if (recentered || dt > cfg.SnapFrameTime)
+                {
+                    // The room frame moved, or a long hitch: snap so the hand isn't flung.
+                    ResetState(h, targetPos, targetRot);
+                }
+
+                float freqScale = vr.HasItemInHand(h.Right) ? cfg.HeldItemFrequencyScale : 1f;
+                Step(h, targetPos, targetRot, dt, cfg, freqScale);
+
+                // Hand pressed against something: drop the velocity going into the surface (slide, don't bounce).
+                if (vr.TryGetContactPush(h.Right, push) && push.Length() > 1e-4f)
+                {
+                    var n = Vector3.Normalize(new Vector3(push.X, push.Y, push.Z));
+                    float into = Vector3.Dot(h.Vel, n);
+                    if (into < 0) h.Vel -= n * into;
+                }
+
+                // Fade in while active; once inactive, fade out over ResetDelay, then reset.
+                h.Weight = active
+                    ? (cfg.FadeInTime <= 0 ? 1f : MathF.Min(1f, h.Weight + dt / cfg.FadeInTime))
+                    : (cfg.ResetDelay <= 0 ? 0f : MathF.Max(0f, h.Weight - dt / cfg.ResetDelay));
+                if (h.Weight <= 0f && !active)
+                {
+                    Stop(h);
+                    continue;
+                }
+
+                // Offset = simulated pose relative to the controller, scaled by the fade weight.
+                // VR Story draws: position = grip + offset, rotation = turn * grip  =>  turn = sim * grip^-1.
+                var d = (h.Pos - targetPos) * h.Weight;
+                h.Lag = d.Length();
+                offset.Set(d.X, d.Y, d.Z);
+
+                var t = Quaternion.Normalize(h.Rot * Quaternion.Conjugate(targetRot));
+                if (t.W < 0) t = Quaternion.Negate(t); // shortest path before blending
+                t = Quaternion.Slerp(Quaternion.Identity, t, h.Weight);
+                turn[0] = t.X; turn[1] = t.Y; turn[2] = t.Z; turn[3] = t.W;
+
+                if (!vr.SetHandOffset(OffsetId, h.Right, offset, turn))
+                {
+                    // Player turned off "hands from mods": start fresh if it comes back.
+                    h.Started = false;
+                    h.Lag = 0;
+                }
+            }
+        }
+
+        private static void ResetState(HandSim h, Vector3 pos, Quaternion rot)
+        {
+            h.Pos = pos;
+            h.Vel = Vector3.Zero;
+            h.Rot = rot;
+            h.AngVel = Vector3.Zero;
+        }
+
+        private bool ShouldSimulate(bool right, InertiaConfig cfg)
+        {
+            if (!cfg.Enabled) return false;
+            if (right ? !cfg.RightHand : !cfg.LeftHand) return false;
+            if (!vr.IsImmersiveActionEnabled(OffsetId)) return false;
+            if (!vr.IsHandTracked(right) || vr.IsHandHeldByGrab(right)) return false;
+            if (cfg.OnlyWhenHolding && !vr.HasItemInHand(right)) return false;
+            return true;
+        }
+
+        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale)
+        {
+            // Spring constants from natural frequency (w = 2*pi*f): k = w^2, c = 2*zeta*w (per unit mass).
+            float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
+            float wr = 2f * MathF.PI * MathF.Max(0.1f, cfg.RotationFrequency * freqScale);
+            float kp = wp * wp, cp = 2f * MathF.Max(0f, cfg.LinearDamping) * wp;
+            float kr = wr * wr, cr = 2f * MathF.Max(0f, cfg.AngularDamping) * wr;
+
+            int steps = Math.Clamp((int)MathF.Ceiling(dt / SubStep), 1, MaxSubSteps);
+            float hdt = dt / steps;
+
+            for (int i = 0; i < steps; i++)
+            {
+                // Linear: semi-implicit Euler.
+                var acc = (targetPos - h.Pos) * kp - h.Vel * cp;
+                h.Vel += acc * hdt;
+                h.Pos += h.Vel * hdt;
+
+                // Angular: error as a rotation vector (axis * angle) from sim to target, in room axes.
+                var err = RotationVector(targetRot * Quaternion.Conjugate(h.Rot));
+                var angAcc = err * kr - h.AngVel * cr;
+                h.AngVel += angAcc * hdt;
+                h.Rot = Quaternion.Normalize(Exp(h.AngVel * hdt) * h.Rot);
+            }
+
+            ClampPosition(h, targetPos, cfg.MaxOffset);
+            ClampRotation(h, targetRot, cfg.MaxAngleDeg * MathF.PI / 180f);
+        }
+
+        private static void ClampPosition(HandSim h, Vector3 target, float max)
+        {
+            var d = h.Pos - target;
+            float len = d.Length();
+            if (len <= max || len < 1e-6f) return;
+            var dir = d / len;
+            h.Pos = target + dir * max;
+            float away = Vector3.Dot(h.Vel, dir);
+            if (away > 0) h.Vel -= dir * away; // stop it pulling further away
+        }
+
+        private static void ClampRotation(HandSim h, Quaternion target, float maxAngle)
+        {
+            var err = RotationVector(target * Quaternion.Conjugate(h.Rot));
+            float angle = err.Length();
+            if (angle <= maxAngle || angle < 1e-6f) return;
+            var axis = err / angle;
+            // sim = clampedError^-1 * target
+            h.Rot = Quaternion.Normalize(Quaternion.Conjugate(Quaternion.CreateFromAxisAngle(axis, maxAngle)) * target);
+            float away = Vector3.Dot(h.AngVel, axis);
+            if (away < 0) h.AngVel -= axis * away; // spinning away from the target
+        }
+
+        /// <summary>Shortest-path rotation vector (axis * angle) of a unit quaternion.</summary>
+        private static Vector3 RotationVector(Quaternion q)
+        {
+            if (q.W < 0) q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
+            var v = new Vector3(q.X, q.Y, q.Z);
+            float s = v.Length();
+            if (s < 1e-7f) return v * 2f;
+            float angle = 2f * MathF.Atan2(s, q.W);
+            return v * (angle / s);
+        }
+
+        /// <summary>Quaternion for a rotation vector.</summary>
+        private static Quaternion Exp(Vector3 r)
+        {
+            float angle = r.Length();
+            if (angle < 1e-7f) return Quaternion.Normalize(new Quaternion(r * 0.5f, 1f));
+            return Quaternion.CreateFromAxisAngle(r / angle, angle);
+        }
+
+        private void Stop(HandSim h)
+        {
+            if (h.Started) vr.ClearHandOffset(OffsetId, h.Right); // drop now, don't wait for the 0.25 s timeout
+            h.Started = false;
+            h.Lag = 0;
+            h.Weight = 0;
+        }
+
+        public void Dispose()
+        {
+            foreach (var h in hands) Stop(h);
+        }
+
+        private sealed class HandSim
+        {
+            public readonly bool Right;
+            public bool Started;
+            public Vector3 Pos, Vel, AngVel;
+            public Quaternion Rot = Quaternion.Identity;
+            public float Lag;
+            public float Weight;  // 0..1 fade of the effect
+            public HandSim(bool right) { Right = right; }
+        }
+    }
+}

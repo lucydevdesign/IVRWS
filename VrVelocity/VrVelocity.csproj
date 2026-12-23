@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\Mods\vrvelocity</OutputPath>
+    <Nullable>enable</Nullable>
+    <AssemblyName>vrvelocity</AssemblyName>
+    <RootNamespace>VrVelocity</RootNamespace>
+    <!-- Override with: dotnet build -p:VINTAGE_STORY=/path/to/game -->
+    <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">$(HOME)/.local/share/vintagestory</VINTAGE_STORY>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI">
+      <HintPath>$(VINTAGE_STORY)/VintagestoryAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- VR Story API. Not copied: the game loads VR Story's own copy. -->
+    <Reference Include="vr-ry">
+      <HintPath>libs/vr-ry.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="modinfo.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- Zip the output into a drop-in mod file after Release builds. -->
+  <Target Name="PackageMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="bin/vrvelocity_0.3.0.zip" Overwrite="true" />
+  </Target>
+
+</Project>

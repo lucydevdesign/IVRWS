@@ -7,6 +7,7 @@ using Vintagestory.API.Config;
 using VRry;
 using System.Runtime.CompilerServices;
 using Vintagestory.API.MathTools;
+using IVRWS.Velocity;
 namespace IVRWS;
 
 public enum MaterialType //list of current materials 
@@ -64,6 +65,9 @@ public class IVRWSModSystem : ModSystem
     private InventoryBase hotbar;
     
     public static VrRyModSystem vr;
+
+    /// <summary>Controller velocity tracking and hand inertia (see Velocity/). Null on the server.</summary>
+    public VrFeatures? VrFeatures { get; private set; }
     void AssignWeight(string ItemId,ItemHandler Item)
     {
         switch(ItemId)//assign Item's type and material based on it's current.
@@ -131,9 +135,10 @@ public class IVRWSModSystem : ModSystem
             // 2) You switched to a different hotbar slot.
             api.Event.AfterActiveSlotChanged += OnActiveSlotChanged;
 
-            
+            // 3) Controller velocity tracking + hand inertia (needs VR Story; does nothing without it).
+            VrFeatures = new VrFeatures(api, Mod.Logger);
+            VrFeatures.Start();
 
-            //vr = capi.ModLoader.GetModSystem<VrRyModSystem>();
 
             
         }
@@ -203,6 +208,7 @@ public class IVRWSModSystem : ModSystem
                 capi.Event.AfterActiveSlotChanged -= OnActiveSlotChanged;
             }
             if (hotbar != null) hotbar.SlotModified -= OnHotbarSlotModified;
+            VrFeatures?.Dispose();
         }
 
         
