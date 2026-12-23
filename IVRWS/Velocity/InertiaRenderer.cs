@@ -137,26 +137,31 @@ namespace IVRWS.Velocity
 
         private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale)
         {
-            // Spring constants from natural frequency (w = 2*pi*f): k = w^2, c = 2*zeta*w (per unit mass).
+            // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
             float wr = 2f * MathF.PI * MathF.Max(0.1f, cfg.RotationFrequency * freqScale);
-            float kp = wp * wp, cp = 2f * MathF.Max(0f, cfg.LinearDamping) * wp;
-            float kr = wr * wr, cr = 2f * MathF.Max(0f, cfg.AngularDamping) * wr;
+            float kp = wp * wp;
+            float kr = wr * wr;
 
             int steps = Math.Clamp((int)MathF.Ceiling(dt / SubStep), 1, MaxSubSteps);
             float hdt = dt / steps;
 
+            // Damping as exponential decay: amplitude *= exp(-damping * dt).
+            // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
+            float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
+            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate) * hdt);
+
             for (int i = 0; i < steps; i++)
             {
-                // Linear: semi-implicit Euler.
-                var acc = (targetPos - h.Pos) * kp - h.Vel * cp;
-                h.Vel += acc * hdt;
+                // Linear: spring pull (semi-implicit Euler), then exponential damping.
+                h.Vel += (targetPos - h.Pos) * (kp * hdt);
+                h.Vel *= linDecay;
                 h.Pos += h.Vel * hdt;
 
                 // Angular: error as a rotation vector (axis * angle) from sim to target, in room axes.
                 var err = RotationVector(targetRot * Quaternion.Conjugate(h.Rot));
-                var angAcc = err * kr - h.AngVel * cr;
-                h.AngVel += angAcc * hdt;
+                h.AngVel += err * (kr * hdt);
+                h.AngVel *= angDecay;
                 h.Rot = Quaternion.Normalize(Exp(h.AngVel * hdt) * h.Rot);
             }
 

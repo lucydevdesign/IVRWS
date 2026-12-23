@@ -131,10 +131,10 @@ namespace IVRWS.Velocity
                 c => c.PositionFrequency, (c, v) => c.PositionFrequency = v),
             new("rotfreq", "Rotation spring frequency, Hz", 0.2f, 40f,
                 c => c.RotationFrequency, (c, v) => c.RotationFrequency = v),
-            new("lindamp", "Linear damping ratio (1 = no overshoot, lower = wobbly)", 0f, 4f,
-                c => c.LinearDamping, (c, v) => c.LinearDamping = v),
-            new("angdamp", "Angular damping ratio (1 = no overshoot, lower = wobbly)", 0f, 4f,
-                c => c.AngularDamping, (c, v) => c.AngularDamping = v),
+            new("lindamp", "Linear damping per second: velocity *= exp(-lindamp * dt). Higher = settles faster, lower = wobbly", 0f, 300f,
+                c => c.LinearDampingRate, (c, v) => c.LinearDampingRate = v),
+            new("angdamp", "Angular damping per second: angular velocity *= exp(-angdamp * dt)", 0f, 300f,
+                c => c.AngularDampingRate, (c, v) => c.AngularDampingRate = v),
             new("held", "Frequency multiplier while holding an item (lower = heavier)", 0.1f, 3f,
                 c => c.HeldItemFrequencyScale, (c, v) => c.HeldItemFrequencyScale = v),
             new("maxoffset", "Largest positional lag, metres (VR Story caps offsets at 1 m)", 0f, 1f,
@@ -168,9 +168,9 @@ namespace IVRWS.Velocity
             }
 
             cmd.BeginSubCommand("damp")
-                    .WithDescription("Set linear and angular damping together")
+                    .WithDescription("Set linear and angular damping (per second) together")
                     .WithArgs(parsers.Float("ratio"))
-                    .HandleWith(a => Need(() => SetCfg(c => c.LinearDamping = c.AngularDamping = Math.Clamp((float)a[0], 0f, 4f))))
+                    .HandleWith(a => Need(() => SetCfg(c => c.LinearDampingRate = c.AngularDampingRate = Math.Clamp((float)a[0], 0f, 300f))))
                 .EndSubCommand()
                 .BeginSubCommand("toggle")
                     .WithDescription("Turn inertia on or off")

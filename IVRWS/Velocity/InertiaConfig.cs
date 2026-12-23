@@ -16,11 +16,14 @@ namespace IVRWS.Velocity
         /// <summary>Rotation spring natural frequency, Hz.</summary>
         public float RotationFrequency { get; set; } = 7f;
 
-        /// <summary>Linear damping ratio: 1 = no overshoot, below 1 = wobble, above 1 = sluggish.</summary>
-        public float LinearDamping { get; set; } = 0.7f;
+        /// <summary>
+        /// Linear damping per second: each frame velocity *= exp(-LinearDampingRate * dt).
+        /// Higher = settles faster with less overshoot; lower = wobblier. Default 50 is close to the old 0.7 ratio at 6 Hz.
+        /// </summary>
+        public float LinearDampingRate { get; set; } = 50f;
 
-        /// <summary>Angular damping ratio: 1 = no overshoot, below 1 = wobble, above 1 = sluggish.</summary>
-        public float AngularDamping { get; set; } = 0.7f;
+        /// <summary>Angular damping per second: each frame angular velocity *= exp(-AngularDampingRate * dt).</summary>
+        public float AngularDampingRate { get; set; } = 60f;
 
         /// <summary>Holding an item multiplies both frequencies by this (below 1 = held items feel heavier).</summary>
         public float HeldItemFrequencyScale { get; set; } = 0.75f;
