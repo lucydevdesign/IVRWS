@@ -146,6 +146,10 @@ namespace IVRWS.Velocity
                 c => c.PositionFrequency, (c, v) => c.PositionFrequency = v),
             new("rotfreq", "Rotation spring frequency, Hz", 0.2f, 40f,
                 c => c.RotationFrequency, (c, v) => c.RotationFrequency = v),
+            new("linspring", "How hard the item is pulled back to your hand, % (100 = normal)", 0f, 1000f,
+                c => c.LinearSpringStrength, (c, v) => c.LinearSpringStrength = v, "%"),
+            new("angspring", "How hard the item is turned back to your hand's angle, % (100 = normal)", 0f, 1000f,
+                c => c.AngularSpringStrength, (c, v) => c.AngularSpringStrength = v, "%"),
             new("lindamp", "Linear damping per second: velocity *= exp(-lindamp * dt). Higher = settles faster, lower = wobbly", 0f, 300f,
                 c => c.LinearDampingRate, (c, v) => c.LinearDampingRate = v),
             new("angdamp", "Angular damping per second: angular velocity *= exp(-angdamp * dt)", 0f, 300f,
@@ -194,7 +198,12 @@ namespace IVRWS.Velocity
                     .EndSubCommand();
             }
 
-            cmd.BeginSubCommand("damp")
+            cmd.BeginSubCommand("spring")
+                    .WithDescription("Set linear and angular spring strength (%) together")
+                    .WithArgs(parsers.Float("percent"))
+                    .HandleWith(a => Need(() => SetCfg(c => c.LinearSpringStrength = c.AngularSpringStrength = Math.Clamp((float)a[0], 0f, 1000f))))
+                .EndSubCommand();
+                        cmd.BeginSubCommand("damp")
                     .WithDescription("Set linear and angular damping (per second) together")
                     .WithArgs(parsers.Float("ratio"))
                     .HandleWith(a => Need(() => SetCfg(c => c.LinearDampingRate = c.AngularDampingRate = Math.Clamp((float)a[0], 0f, 300f))))

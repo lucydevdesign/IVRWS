@@ -42,21 +42,7 @@ public class ItemHandler
     public string CurrentItemID = "";
     public ItemType CurrentItemType = ItemType.ITEM_GENERIC; //references the current Item type such as a knife or axe
     public MaterialType CurrentMaterial = MaterialType.MAT_GENERIC; //references the current material e.g copper, bronze etc...
-    public Vec3f CurrentLinearVelocity = Vec3f.Zero; // how fast the controller is moving laterally
-    public Vec3f CurrentAngularVelocity = Vec3f.Zero; // how fast the controller is rotating
-    public Vec3f AngularInertia = Vec3f.Zero; // value for introducing angular inertia
-    public Vec3f LinearInertia = Vec3f.Zero; // value for introducing linear inertia
     public float CurrentCharacterStrength = 0.0f; //Player Strength is changed by chosen 
-    public float MaterialWeight = 0.0f; //weight in kg
-    public float ItemTypeWeight = 0.0f; //weight in kg
-    public float TotalWeight = 0.0f; //total weight of held Item
-
-    /*
-    Current balance describes how top heavy an Item is. This value directly affects how much angular velocity affects the said Item by mitigating 
-    how much it affects the player the higher this value is, for example 
-    */ 
-    public float CurrentBalance = 0.0f;
-}
 public class IVRWSModSystem : ModSystem
 {
     public ICoreAPI API;
@@ -84,12 +70,16 @@ public class IVRWSModSystem : ModSystem
         Enabled = true,
         LeftHand = true,
         RightHand = true,
-        OnlyWhenHolding = false,          // only lag hands that hold an item
+        OnlyWhenHolding = true,          // only lag hands that hold an item
 
         // Springs: lower Hz = heavier, more lag
         PositionFrequency = 6f,           // Hz
         RotationFrequency = 7f,           // Hz
         HeldItemFrequencyScale = 0.75f,   // frequency multiplier while holding an item
+
+        // Spring strength, %: how hard the item is pulled back (100 = normal, 200 = twice as hard)
+        LinearSpringStrength = 100f,      // position
+        AngularSpringStrength = 100f,     // rotation
 
         // Damping: velocity *= exp(-rate * dt), per second
         LinearDampingRate = 50f,
@@ -122,20 +112,21 @@ public class IVRWSModSystem : ModSystem
         }
         switch (Item.CurrentItemType) //assign Item type weight and balance based on its assigned Item type
         {
-            case ItemType.ITEM_GENERIC:
-
-            Item.ItemTypeWeight = 0.500f;
-            Item.CurrentBalance = 80.0f;
+            default:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            
 
             break;
         }
     
         switch (Item.CurrentMaterial)
         {
-            case MaterialType.MAT_GENERIC:
-
-            Item.MaterialWeight = 0.500f;
-
+            default:
+            
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            
             break;
         }
 
@@ -252,7 +243,7 @@ public class IVRWSModSystem : ModSystem
             if (hotbar != null) hotbar.SlotModified -= OnHotbarSlotModified;
             VrFeatures?.Dispose();
         }
-
+    }
         
     
 }

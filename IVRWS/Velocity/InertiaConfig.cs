@@ -17,6 +17,15 @@ namespace IVRWS.Velocity
         public float RotationFrequency { get; set; } = 7f;
 
         /// <summary>
+        /// How hard the hand/item is pulled back to the controller, % (100 = normal).
+        /// Multiplies the position spring's stiffness: 200 = pulled back twice as hard, 50 = half as hard.
+        /// </summary>
+        public float LinearSpringStrength { get; set; } = 100f;
+
+        /// <summary>How hard the item is turned back to the controller's angle, % (100 = normal).</summary>
+        public float AngularSpringStrength { get; set; } = 100f;
+
+        /// <summary>
         /// Linear damping per second: each frame velocity *= exp(-LinearDampingRate * dt).
         /// Higher = settles faster with less overshoot; lower = wobblier. Default 50 is close to the old 0.7 ratio at 6 Hz.
         /// </summary>

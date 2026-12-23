@@ -201,11 +201,14 @@ namespace IVRWS.Velocity
             // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
             float wr = 2f * MathF.PI * MathF.Max(0.1f, cfg.RotationFrequency * freqScale);
-            float kp = wp * wp;
-            float kr = wr * wr;
-
             int steps = Math.Clamp((int)MathF.Ceiling(dt / SubStep), 1, MaxSubSteps);
             float hdt = dt / steps;
+
+            // Spring strength (%) scales stiffness: how hard the item is pulled back.
+            // Capped so w*hdt stays below 1.8, where this integrator is stable.
+            float kMax = (1.8f / hdt) * (1.8f / hdt);
+            float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f, kMax);
+            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f, kMax);
 
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
