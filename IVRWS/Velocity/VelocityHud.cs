@@ -51,9 +51,9 @@ namespace IVRWS.Velocity
             if (inertia != null)
             {
                 sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
-                    "grip {0}  spacing {1:F2} m  ang damp x{2:F2}\n",
+                    "grip {0}  spacing {1:F2} m  wobble -{2:F0}% (x{3:F2} damp)\n",
                     inertia.GripLocked ? "2H locked" : inertia.TwoHanded ? "2H" : "1H",
-                    inertia.HandSpacing, inertia.AngularDampingMultiplier);
+                    inertia.HandSpacing, inertia.WobbleReductionPercent, inertia.AngularDampingMultiplier);
             }
             SingleComposer.GetDynamicText("text").SetNewText(sb.ToString());
         }

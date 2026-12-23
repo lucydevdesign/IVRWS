@@ -169,20 +169,32 @@ namespace IVRWS.Velocity
 
             if (TwoHanded)
             {
-                target *= MathF.Max(0f, cfg.TwoHandDampingScale);
-                if (GripLocked) target *= MathF.Max(0f, cfg.LockedGripDampingScale);
+                target *= ReductionToMultiplier(cfg.TwoHandWobbleReduction);
+                if (GripLocked) target *= ReductionToMultiplier(cfg.LockedGripWobbleReduction);
 
                 float range = cfg.SpreadMax - cfg.SpreadMin;
                 float spread = range > 1e-4f
                     ? Math.Clamp((HandSpacing - cfg.SpreadMin) / range, 0f, 1f)
                     : (HandSpacing >= cfg.SpreadMax ? 1f : 0f);
-                target *= 1f + MathF.Max(0f, cfg.SpreadGain) * spread;
+                target *= ReductionToMultiplier(cfg.SpreadWobbleReduction * spread);
             }
 
             // Ease toward the target (same exponential form as the damping itself).
             float blend = cfg.DampingBlendTime <= 0 ? 1f : 1f - MathF.Exp(-dt / cfg.DampingBlendTime);
             AngularDampingMultiplier += (target - AngularDampingMultiplier) * blend;
         }
+
+        public const float MaxWobbleReduction = 99f;
+
+        /// <summary>A % wobble reduction as a damping multiplier: 1 / (1 - r). 60% -> 2.5x.</summary>
+        public static float ReductionToMultiplier(float percent)
+        {
+            float r = Math.Clamp(percent, 0f, MaxWobbleReduction) / 100f;
+            return 1f / (1f - r);
+        }
+
+        /// <summary>Total wobble reduction, %, for the current multiplier.</summary>
+        public float WobbleReductionPercent => (1f - 1f / MathF.Max(1f, AngularDampingMultiplier)) * 100f;
 
         private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float angDampScale)
         {

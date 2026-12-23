@@ -68,6 +68,48 @@ public class IVRWSModSystem : ModSystem
 
     /// <summary>Controller velocity tracking and hand inertia (see Velocity/). Null on the server.</summary>
     public VrFeatures? VrFeatures { get; private set; }
+
+    // ---------------- Hand inertia settings ----------------
+    // Change these to tune the inertia. Commands (.vrvel inertia ...) can still adjust them in-game,
+    // and ".vrvel inertia defaults" goes back to these values.
+
+    /// <summary>
+    /// true: the values below are applied every time the game starts (in-game changes last until restart).
+    /// false: settings saved in-game (ModConfig/ivrws-inertia.json) win; the values below are only the starting point.
+    /// </summary>
+    public const bool InertiaSettingsFromCode = true;
+
+    public static readonly InertiaConfig InertiaSettings = new InertiaConfig
+    {
+        Enabled = true,
+        LeftHand = true,
+        RightHand = true,
+        OnlyWhenHolding = false,          // only lag hands that hold an item
+
+        // Springs: lower Hz = heavier, more lag
+        PositionFrequency = 6f,           // Hz
+        RotationFrequency = 7f,           // Hz
+        HeldItemFrequencyScale = 0.75f,   // frequency multiplier while holding an item
+
+        // Damping: velocity *= exp(-rate * dt), per second
+        LinearDampingRate = 50f,
+        AngularDampingRate = 60f,
+
+        // Wobble reduction, % (0 = no effect, 99 = max). They stack.
+        TwoHandWobbleReduction = 60f,     // both hands gripping one item
+        LockedGripWobbleReduction = 33f,  // extra when the two-handed grip snaps on
+        SpreadWobbleReduction = 67f,      // extra at full hand spacing
+        SpreadMin = 0.15f,                // m: spacing where the spread bonus starts
+        SpreadMax = 0.7f,                 // m: spacing where it is full
+        DampingBlendTime = 0.15f,         // s: how fast damping eases to a new value
+
+        // Limits and timing
+        MaxOffset = 0.25f,                // m
+        MaxAngleDeg = 60f,                // degrees
+        ResetDelay = 0.3f,                // s: fade-out before the spring resets
+        FadeInTime = 0.2f,                // s: fade-in when a hand resumes
+        SnapFrameTime = 0.1f,             // s: frames longer than this snap the spring
+    };
     void AssignWeight(string ItemId,ItemHandler Item)
     {
         switch(ItemId)//assign Item's type and material based on it's current.
@@ -136,7 +178,7 @@ public class IVRWSModSystem : ModSystem
             api.Event.AfterActiveSlotChanged += OnActiveSlotChanged;
 
             // 3) Controller velocity tracking + hand inertia (needs VR Story; does nothing without it).
-            VrFeatures = new VrFeatures(api, Mod.Logger);
+            VrFeatures = new VrFeatures(api, Mod.Logger, InertiaSettings, InertiaSettingsFromCode);
             VrFeatures.Start();
 
 

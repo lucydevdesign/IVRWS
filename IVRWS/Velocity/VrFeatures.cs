@@ -29,10 +29,20 @@ namespace IVRWS.Velocity
         /// <summary>Raised once per frame, on the main thread, after both hands are sampled.</summary>
         public event Action<HandVelocity, HandVelocity>? VelocityUpdated;
 
-        public VrFeatures(ICoreClientAPI api, ILogger logger)
+        private readonly InertiaConfig codeSettings;
+        private readonly bool codeSettingsWin;
+
+        /// <param name="inertiaSettings">Settings written in IVRWSModSystem.cs; also what ".vrvel inertia defaults" restores.</param>
+        /// <param name="codeSettingsWin">
+        /// true: inertiaSettings are applied at every start, replacing anything saved by commands.
+        /// false: the saved ivrws-inertia.json wins; inertiaSettings are used only when there is no saved file.
+        /// </param>
+        public VrFeatures(ICoreClientAPI api, ILogger logger, InertiaConfig? inertiaSettings = null, bool codeSettingsWin = true)
         {
             capi = api;
             log = logger;
+            codeSettings = (inertiaSettings ?? new InertiaConfig()).Clone();
+            this.codeSettingsWin = codeSettingsWin;
         }
 
         /// <summary>Call from StartClientSide. Does nothing (and loads no VR Story types) without VR Story.</summary>
@@ -63,8 +73,13 @@ namespace IVRWS.Velocity
             api.Event.RegisterRenderer(tracker, EnumRenderStage.Before, "ivrws-velocity");
 
             // Inertia: drawn hands lag behind the controllers via VR Story hand offsets.
-            try { inertiaConfig = api.LoadModConfig<InertiaConfig>(ConfigFile) ?? new InertiaConfig(); }
-            catch { log.Warning("Bad {0}, using defaults.", ConfigFile); inertiaConfig = new InertiaConfig(); }
+            InertiaConfig? saved = null;
+            if (!codeSettingsWin)
+            {
+                try { saved = api.LoadModConfig<InertiaConfig>(ConfigFile); }
+                catch { log.Warning("Bad {0}, using the settings from IVRWSModSystem.cs.", ConfigFile); }
+            }
+            inertiaConfig = saved ?? codeSettings.Clone();
             api.StoreModConfig(inertiaConfig, ConfigFile);
             bridge.RegisterImmersiveAction(InertiaRenderer.OffsetId, "Hand inertia",
                 "Drawn hands and held items lag and swing behind your controllers.", true);
@@ -123,7 +138,7 @@ namespace IVRWS.Velocity
 
         /// <summary>One adjustable number: command name, help, range, and how to read/write it.</summary>
         private sealed record NumSetting(string Name, string Help, float Min, float Max,
-            System.Func<InertiaConfig, float> Get, Action<InertiaConfig, float> Set);
+            System.Func<InertiaConfig, float> Get, Action<InertiaConfig, float> Set, string Unit = "");
 
         private static readonly NumSetting[] NumSettings =
         {
@@ -135,16 +150,16 @@ namespace IVRWS.Velocity
                 c => c.LinearDampingRate, (c, v) => c.LinearDampingRate = v),
             new("angdamp", "Angular damping per second: angular velocity *= exp(-angdamp * dt)", 0f, 300f,
                 c => c.AngularDampingRate, (c, v) => c.AngularDampingRate = v),
-            new("twohand", "Angular damping multiplier while gripping with both hands", 0f, 20f,
-                c => c.TwoHandDampingScale, (c, v) => c.TwoHandDampingScale = v),
-            new("locked", "Extra angular damping multiplier when the two-handed grip snaps/locks on", 0f, 20f,
-                c => c.LockedGripDampingScale, (c, v) => c.LockedGripDampingScale = v),
+            new("twohand", "% less wobble while gripping with both hands (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+                c => c.TwoHandWobbleReduction, (c, v) => c.TwoHandWobbleReduction = v, "%"),
+            new("locked", "% less wobble again when the two-handed grip snaps/locks on (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+                c => c.LockedGripWobbleReduction, (c, v) => c.LockedGripWobbleReduction = v, "%"),
             new("spreadmin", "Hand spacing (m) below which spacing adds no damping", 0f, 2f,
                 c => c.SpreadMin, (c, v) => c.SpreadMin = v),
             new("spreadmax", "Hand spacing (m) at which spacing adds full damping", 0f, 2f,
                 c => c.SpreadMax, (c, v) => c.SpreadMax = v),
-            new("spreadgain", "Extra angular damping at full spacing: x(1 + spreadgain)", 0f, 20f,
-                c => c.SpreadGain, (c, v) => c.SpreadGain = v),
+            new("spread", "% less wobble at full hand spacing (scales from spreadmin to spreadmax, 0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+                c => c.SpreadWobbleReduction, (c, v) => c.SpreadWobbleReduction = v, "%"),
             new("dampblend", "Seconds damping takes to ease to a new grip/spacing value", 0f, 2f,
                 c => c.DampingBlendTime, (c, v) => c.DampingBlendTime = v),
             new("held", "Frequency multiplier while holding an item (lower = heavier)", 0.1f, 3f,
@@ -170,7 +185,7 @@ namespace IVRWS.Velocity
             foreach (var s in NumSettings)
             {
                 var setting = s;
-                var defaults = new InertiaConfig();
+                var defaults = codeSettings;
                 cmd.BeginSubCommand(setting.Name)
                     .WithDescription(string.Format(CultureInfo.InvariantCulture, "{0}. Default {1:0.###}, range {2:0.###}-{3:0.###}",
                         setting.Help, setting.Get(defaults), setting.Min, setting.Max))
@@ -203,8 +218,8 @@ namespace IVRWS.Velocity
                     .HandleWith(_ => Need(() => SetCfg(c => c.OnlyWhenHolding = !c.OnlyWhenHolding)))
                 .EndSubCommand()
                 .BeginSubCommand("defaults")
-                    .WithDescription("Restore default inertia settings")
-                    .HandleWith(_ => Need(() => { inertiaConfig = new InertiaConfig(); return SetCfg(_ => { }); }))
+                    .WithDescription("Restore the inertia settings written in IVRWSModSystem.cs")
+                    .HandleWith(_ => Need(() => { inertiaConfig = codeSettings.Clone(); return SetCfg(_ => { }); }))
                 .EndSubCommand();
             cmd.EndSubCommand();
         }
@@ -224,7 +239,7 @@ namespace IVRWS.Velocity
             sb.AppendFormat("Inertia {0}, hands {1}{2}", c.Enabled ? "ON" : "OFF", hands,
                 c.OnlyWhenHolding ? " (holding only)" : "");
             foreach (var s in NumSettings)
-                sb.AppendFormat(CultureInfo.InvariantCulture, "\n  {0} = {1:0.###}", s.Name, s.Get(c));
+                sb.AppendFormat(CultureInfo.InvariantCulture, "\n  {0} = {1:0.###}{2}", s.Name, s.Get(c), s.Unit);
             return sb.ToString();
         }
 
