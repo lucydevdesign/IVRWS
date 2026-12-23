@@ -25,6 +25,29 @@ namespace IVRWS.Velocity
         /// <summary>Angular damping per second: each frame angular velocity *= exp(-AngularDampingRate * dt).</summary>
         public float AngularDampingRate { get; set; } = 60f;
 
+        // ---------- Angular damping modifiers (less wobble when braced with both hands) ----------
+
+        /// <summary>Angular damping multiplier while both hands grip one item.</summary>
+        public float TwoHandDampingScale { get; set; } = 2.5f;
+
+        /// <summary>Extra angular damping multiplier when the two-handed grip has snapped (locked) on.</summary>
+        public float LockedGripDampingScale { get; set; } = 1.5f;
+
+        /// <summary>Hand spacing (metres) at or below which spacing adds no damping.</summary>
+        public float SpreadMin { get; set; } = 0.15f;
+
+        /// <summary>Hand spacing (metres) at which spacing adds its full damping.</summary>
+        public float SpreadMax { get; set; } = 0.7f;
+
+        /// <summary>
+        /// Extra angular damping from hand spacing during a two-handed grip:
+        /// multiplier = 1 + SpreadGain * (spacing between SpreadMin and SpreadMax, 0..1).
+        /// </summary>
+        public float SpreadGain { get; set; } = 2f;
+
+        /// <summary>Seconds the damping takes to ease to a new value when grip or spacing changes (0 = instant).</summary>
+        public float DampingBlendTime { get; set; } = 0.15f;
+
         /// <summary>Holding an item multiplies both frequencies by this (below 1 = held items feel heavier).</summary>
         public float HeldItemFrequencyScale { get; set; } = 0.75f;
 

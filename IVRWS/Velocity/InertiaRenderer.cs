@@ -30,6 +30,8 @@ namespace IVRWS.Velocity
         private readonly Vec3f offset = new Vec3f();
         private readonly float[] turn = new float[4];
         private int recenters = -1;
+        private readonly Vec3f otherGrip = new Vec3f();
+        private readonly float[] otherRot = new float[4];
 
         public double RenderOrder => 0;
         public int RenderRange => 0;
@@ -43,11 +45,22 @@ namespace IVRWS.Velocity
         /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
         public float GetLag(bool rightHand) => hands[rightHand ? 1 : 0].Lag;
 
+        /// <summary>Current angular damping multiplier (from two-handed grip, lock and spacing).</summary>
+        public float AngularDampingMultiplier { get; private set; } = 1f;
+
+        /// <summary>Distance between the two grips, metres (0 when unknown).</summary>
+        public float HandSpacing { get; private set; }
+
+        public bool TwoHanded { get; private set; }
+        public bool GripLocked { get; private set; }
+
         public void OnRenderFrame(float dt, EnumRenderStage stage)
         {
             var cfg = config();
             bool recentered = vr.RecenterCount != recenters;
             recenters = vr.RecenterCount;
+
+            UpdateAngularDampingMultiplier(dt, cfg);
 
             foreach (var h in hands)
             {
@@ -77,7 +90,7 @@ namespace IVRWS.Velocity
                 }
 
                 float freqScale = vr.HasItemInHand(h.Right) ? cfg.HeldItemFrequencyScale : 1f;
-                Step(h, targetPos, targetRot, dt, cfg, freqScale);
+                Step(h, targetPos, targetRot, dt, cfg, freqScale, AngularDampingMultiplier);
 
                 // Hand pressed against something: drop the velocity going into the surface (slide, don't bounce).
                 if (vr.TryGetContactPush(h.Right, push) && push.Length() > 1e-4f)
@@ -135,7 +148,43 @@ namespace IVRWS.Velocity
             return true;
         }
 
-        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale)
+        /// <summary>
+        /// Bracing an item with both hands steadies it: a two-handed grip, a snapped (locked) grip and
+        /// a wider hand spacing each multiply the angular damping. Eased so the change isn't a jolt.
+        /// </summary>
+        private void UpdateAngularDampingMultiplier(float dt, InertiaConfig cfg)
+        {
+            float target = 1f;
+            HandSpacing = 0f;
+            TwoHanded = vr.IsVrActive && vr.IsTwoHandedGrip();
+            GripLocked = TwoHanded && vr.IsTwoHandedGripLocked();
+
+            if (vr.IsVrActive &&
+                vr.TryGetGripRoomPose(false, grip, gripRot) &&
+                vr.TryGetGripRoomPose(true, otherGrip, otherRot))
+            {
+                float dx = grip.X - otherGrip.X, dy = grip.Y - otherGrip.Y, dz = grip.Z - otherGrip.Z;
+                HandSpacing = MathF.Sqrt(dx * dx + dy * dy + dz * dz);
+            }
+
+            if (TwoHanded)
+            {
+                target *= MathF.Max(0f, cfg.TwoHandDampingScale);
+                if (GripLocked) target *= MathF.Max(0f, cfg.LockedGripDampingScale);
+
+                float range = cfg.SpreadMax - cfg.SpreadMin;
+                float spread = range > 1e-4f
+                    ? Math.Clamp((HandSpacing - cfg.SpreadMin) / range, 0f, 1f)
+                    : (HandSpacing >= cfg.SpreadMax ? 1f : 0f);
+                target *= 1f + MathF.Max(0f, cfg.SpreadGain) * spread;
+            }
+
+            // Ease toward the target (same exponential form as the damping itself).
+            float blend = cfg.DampingBlendTime <= 0 ? 1f : 1f - MathF.Exp(-dt / cfg.DampingBlendTime);
+            AngularDampingMultiplier += (target - AngularDampingMultiplier) * blend;
+        }
+
+        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float angDampScale)
         {
             // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
@@ -149,7 +198,7 @@ namespace IVRWS.Velocity
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
             float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
-            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate) * hdt);
+            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * angDampScale) * hdt);
 
             for (int i = 0; i < steps; i++)
             {

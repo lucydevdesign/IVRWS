@@ -24,7 +24,7 @@ namespace IVRWS.Velocity
 
         private void Compose()
         {
-            var textBounds = ElementBounds.Fixed(0, 0, 360, 130);
+            var textBounds = ElementBounds.Fixed(0, 0, 360, 150);
             var bg = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding / 2);
             bg.BothSizing = ElementSizing.FitToChildren;
             bg.WithChildren(textBounds);
@@ -48,6 +48,13 @@ namespace IVRWS.Velocity
             sb.Append('\n');
             Line(tracker.Left, "L");
             Line(tracker.Right, "R");
+            if (inertia != null)
+            {
+                sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                    "grip {0}  spacing {1:F2} m  ang damp x{2:F2}\n",
+                    inertia.GripLocked ? "2H locked" : inertia.TwoHanded ? "2H" : "1H",
+                    inertia.HandSpacing, inertia.AngularDampingMultiplier);
+            }
             SingleComposer.GetDynamicText("text").SetNewText(sb.ToString());
         }
 

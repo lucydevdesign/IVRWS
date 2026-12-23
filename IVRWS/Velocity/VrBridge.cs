@@ -62,6 +62,12 @@ namespace IVRWS.Velocity
 
         public bool IsHandHeldByGrab(bool rightHand) => vr.IsVrHandHeldByGrab(rightHand);
 
+        /// <summary>Both hands hold one item.</summary>
+        public bool IsTwoHandedGrip() => vr.IsVrTwoHandedGrip();
+
+        /// <summary>The two-handed grip has snapped/locked onto the item.</summary>
+        public bool IsTwoHandedGripLocked() => vr.IsVrTwoHandedGripLocked();
+
         public bool HasItemInHand(bool rightHand) => vr.GetVrHandItemSlot(rightHand)?.Itemstack != null;
 
         public bool RegisterImmersiveAction(string id, string label, string description, bool defaultOn)
