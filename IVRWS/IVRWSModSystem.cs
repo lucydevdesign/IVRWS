@@ -123,6 +123,22 @@ public class IVRWSModSystem : ModSystem
     /// </summary>
     public const bool InertiaSettingsFromCode = true;
 
+    // ---------------- Chat output ----------------
+    /// <summary>Default for IVRWS's own chat messages (held item, "is running"). ".ivrws debug" toggles it in-game and saves the choice.</summary>
+    public const bool ChatOutputDefault = true;
+
+    private const string ClientConfigFile = "ivrws-client.json";
+    private IVRWSClientConfig clientConfig = new IVRWSClientConfig();
+
+    /// <summary>Whether IVRWS prints its own messages to chat. Command replies are always shown.</summary>
+    public bool ChatOutput => clientConfig.ChatOutput;
+
+    /// <summary>Prints an IVRWS message to chat, unless chat output is turned off.</summary>
+    private void Chat(string message)
+    {
+        if (ChatOutput) capi?.ShowChatMessage(message);
+    }
+
     public static readonly InertiaConfig InertiaSettings = new InertiaConfig
     {
         Enabled = true,
@@ -596,6 +612,12 @@ public class IVRWSModSystem : ModSystem
         {
             capi = api;
 
+            // Saved chat on/off (falls back to ChatOutputDefault the first time).
+            try { clientConfig = api.LoadModConfig<IVRWSClientConfig>(ClientConfigFile) ?? new IVRWSClientConfig { ChatOutput = ChatOutputDefault }; }
+            catch { clientConfig = new IVRWSClientConfig { ChatOutput = ChatOutputDefault }; }
+            api.StoreModConfig(clientConfig, ClientConfigFile);
+            RegisterChatCommand(api);
+
             // 1) Player spawn. This fires for EVERY player entity your client sees,
             //    so we check it's actually you before doing anything.
             api.Event.PlayerEntitySpawn += OnPlayerSpawn;
@@ -613,9 +635,35 @@ public class IVRWSModSystem : ModSystem
 
  
 
+        /// <summary>".ivrws debug" toggles IVRWS chat messages; ".ivrws debug on|off" sets them.</summary>
+        private void RegisterChatCommand(ICoreClientAPI api)
+        {
+            api.ChatCommands.Create("ivrws")
+                .WithDescription("Immersive VR Weight Sim settings")
+                .BeginSubCommand("debug")
+                    .WithDescription("Turn IVRWS debug chat messages on or off (no argument toggles)")
+                    .WithArgs(api.ChatCommands.Parsers.OptionalWord("on|off"))
+                    .HandleWith(args =>
+                    {
+                        string? arg = (args[0] as string)?.ToLowerInvariant();
+                        bool on;
+                        switch (arg)
+                        {
+                            case null: case "": case "toggle": on = !clientConfig.ChatOutput; break;
+                            case "on": case "true": case "1": on = true; break;
+                            case "off": case "false": case "0": on = false; break;
+                            default: return TextCommandResult.Error("Use .ivrws debug [on|off]");
+                        }
+                        clientConfig.ChatOutput = on;
+                        api.StoreModConfig(clientConfig, ClientConfigFile);
+                        return TextCommandResult.Success("IVRWS debug messages " + (on ? "on." : "off."));
+                    })
+                .EndSubCommand();
+        }
+
         private void OnPlayerSpawn(IClientPlayer player)
         {
-            capi.ShowChatMessage("I.V.R.W.S is running.");
+            Chat("I.V.R.W.S is running.");
             if (player.PlayerUID != capi.World.Player?.PlayerUID) return;
 
             // 3) Watch the hotbar itself, so we notice when the item in the
@@ -663,7 +711,7 @@ public class IVRWSModSystem : ModSystem
             HeldItem.CurrentItemType = GetItemType(stack?.Collectible);
             HeldItem.CurrentMaterial = GetMaterialType(stack?.Collectible);
 
-            capi.ShowChatMessage(stack == null
+            Chat(stack == null
                 ? "Your hand is empty."
                 : $"Holding {stack.GetName()} | code: {CurrentItemCode} | id: {stack.Id} ({stack.Class}) | type: {HeldItem.CurrentItemType} | material: {HeldItem.CurrentMaterial}"); 
 
@@ -828,4 +876,10 @@ public class IVRWSModSystem : ModSystem
             if (hotbar != null) hotbar.SlotModified -= OnHotbarSlotModified;
             VrFeatures?.Dispose();
         }
+}
+
+/// <summary>Client settings saved in ModConfig/ivrws-client.json.</summary>
+public class IVRWSClientConfig
+{
+    public bool ChatOutput = true;
 }
