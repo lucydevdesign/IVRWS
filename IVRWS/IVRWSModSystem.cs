@@ -21,7 +21,9 @@ public enum MaterialType //list of current materials
     MAT_BLACKBRONZE,
     MAT_IRON,
     MAT_METIRON,
-    MAT_STEEL
+    MAT_STEEL,
+    MAT_GOLD,
+    MAT_SILVER
 } 
 
 public enum ItemType
@@ -34,15 +36,71 @@ public enum ItemType
     ITEM_SMITHINGHAMMER,
     ITEM_HOE,
     ITEM_SHOVEL,
-    ITEM_KNIFE
+    ITEM_KNIFE,
+    ITEM_AXE,             // any other axe (bearded, battle, bardiche, dane, double, scrap)
+    ITEM_SWORD,           // blades other than the falx
+    ITEM_CLUB,            // clubs, maces, mauls, warhammers
+    ITEM_PICKAXE,
+    ITEM_SCYTHE,
+    ITEM_SAW,
+    ITEM_CHISEL,
+    ITEM_CLEAVER,
+    ITEM_SHEARS,
+    ITEM_PROSPECTINGPICK,
+
+    // Weapons in 1.23.0-pre.3 (item code in the comment)
+    ITEM_BEARDEDAXE,          // axe-bearded
+    ITEM_BATTLEAXE,           // axe-battle
+    ITEM_BARDICHE,            // axe-bardiche
+    ITEM_DANEAXE,             // axe-dane
+    ITEM_DOUBLEAXE,           // axe-double
+    ITEM_SCRAPAXE,            // axe-scrap
+    ITEM_ARMINGSWORD,         // blade-arming
+    ITEM_FALCHION,            // blade-falchion
+    ITEM_GREATSWORD,          // blade-greatsword
+    ITEM_KATANA,              // blade-katana
+    ITEM_KOPIS,               // blade-kopis
+    ITEM_RHOMPHAIA,           // blade-rhomphaia
+    ITEM_SABRE,               // blade-sabre
+    ITEM_SHORTSWORD,          // blade-short
+    ITEM_SIDESWORD,           // blade-sidesword
+    ITEM_BLACKGUARDSWORD,     // blade-blackguard
+    ITEM_LONGSWORD,           // blade-longsword
+    ITEM_FORLORNSWORD,        // blade-forlorn
+    ITEM_SCRAPBLADE,          // blade-scrap
+    ITEM_GLADIUS,             // blade-gladius
+    ITEM_CLAYMORE,            // blade-claymore
+    ITEM_MACUAHUITL,          // blade-macuahuitl1/2
+    ITEM_SCRAPCLUB,           // club-scrap
+    ITEM_SCRAPMACE,           // club-scrapmace
+    ITEM_FLANGEDMACE,         // club-flanged
+    ITEM_MACE,                // club-mace
+    ITEM_MAUL,                // club-maul
+    ITEM_STUDDEDCLUB,         // club-studded
+    ITEM_WARHAMMER,           // club-warhammer
+    ITEM_MORNINGSTAR,         // club-morningstar
+    ITEM_SPIKEDCLUB,          // club-spiked
+    ITEM_SCRAPSPEAR,          // spear-scrap
+    ITEM_BOARSPEAR,           // spear-boar
+    ITEM_VOULGE,              // spear-voulge
+    ITEM_WARFORK,             // spear-fork
+    ITEM_RANSEUR,             // spear-ranseur
+    ITEM_DAGGER,              // knife-dagger
+    ITEM_STILETTO,            // knife-stiletto
+    ITEM_KHANJAR,             // knife-khanjar
+    ITEM_BASELARD,            // knife-baselard
+    ITEM_BOW,                 // bow-*
+    ITEM_SLING,               // sling
+    ITEM_SHIELD               // shield-*
 } 
 public class ItemHandler
 {
-
     public string CurrentItemID = "";
     public ItemType CurrentItemType = ItemType.ITEM_GENERIC; //references the current Item type such as a knife or axe
     public MaterialType CurrentMaterial = MaterialType.MAT_GENERIC; //references the current material e.g copper, bronze etc...
     public float CurrentCharacterStrength = 0.0f; //Player Strength is changed by chosen 
+}
+
 public class IVRWSModSystem : ModSystem
 {
     public ICoreAPI API;
@@ -100,33 +158,394 @@ public class IVRWSModSystem : ModSystem
         FadeInTime = 0.2f,                // s: fade-in when a hand resumes
         SnapFrameTime = 0.1f,             // s: frames longer than this snap the spring
     };
-    void AssignWeight(string ItemId,ItemHandler Item)
+    void AssignWeight(ItemType Type , MaterialType Material)
     {
-        switch(ItemId)//assign Item's type and material based on it's current.
+
+      
+        switch (Type) //Assign item linear and angular damping rate based on the item type
         {
-            default:
-            Item.CurrentItemType = ItemType.ITEM_GENERIC;
-            Item.CurrentMaterial = MaterialType.MAT_GENERIC;
-            
+            case ItemType.ITEM_GENERIC:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
             break;
-        }
-        switch (Item.CurrentItemType) //assign Item type weight and balance based on its assigned Item type
-        {
+
+            case ItemType.ITEM_STONESPEAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_METALSPEAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_FALX:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_FELLINGAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SMITHINGHAMMER:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_HOE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SHOVEL:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_KNIFE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_AXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_CLUB:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_PICKAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCYTHE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SAW:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_CHISEL:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_CLEAVER:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SHEARS:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_PROSPECTINGPICK:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            // ---- 1.23 weapons ----
+            case ItemType.ITEM_BEARDEDAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BATTLEAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BARDICHE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_DANEAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_DOUBLEAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCRAPAXE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_ARMINGSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_FALCHION:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_GREATSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_KATANA:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_KOPIS:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_RHOMPHAIA:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SABRE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SHORTSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SIDESWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BLACKGUARDSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_LONGSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_FORLORNSWORD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCRAPBLADE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_GLADIUS:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_CLAYMORE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_MACUAHUITL:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCRAPCLUB:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCRAPMACE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_FLANGEDMACE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_MACE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_MAUL:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_STUDDEDCLUB:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_WARHAMMER:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_MORNINGSTAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SPIKEDCLUB:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SCRAPSPEAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BOARSPEAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_VOULGE:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_WARFORK:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_RANSEUR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_DAGGER:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_STILETTO:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_KHANJAR:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BASELARD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_BOW:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SLING:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
+            case ItemType.ITEM_SHIELD:
+            InertiaSettings.AngularDampingRate = 60f;
+            InertiaSettings.LinearDampingRate = 50f;
+            break;
+
             default:
             InertiaSettings.AngularDampingRate = 60f;
             InertiaSettings.LinearDampingRate = 50f;
-            
-
             break;
         }
-    
-        switch (Item.CurrentMaterial)
+
+        switch (Material) //adjust the type values based on the material
         {
-            default:
-            
+            case MaterialType.MAT_GENERIC:
             InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
             InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
-            
+            break;
+
+            case MaterialType.MAT_SCRAP:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_STONE:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_COPPER:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_TINBRONZE:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_BIZMUTHBRONZE:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_BLACKBRONZE:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_IRON:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_METIRON:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_STEEL:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_GOLD:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            case MaterialType.MAT_SILVER:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            break;
+
+            default:
+            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
+            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
             break;
         }
 
@@ -151,6 +570,15 @@ public class IVRWSModSystem : ModSystem
 
         /// <summary>The stable text code of the item in hand, e.g. "game:axe-flint", or null if empty.</summary>
         public string CurrentItemCode { get; private set; }
+
+        /// <summary>The held item's id, type and material. Type/material are GENERIC when empty or unknown.</summary>
+        public ItemHandler HeldItem { get; } = new ItemHandler();
+
+        /// <summary>Kind of item in hand (axe, spear, hammer...), ITEM_GENERIC if empty or not recognised.</summary>
+        public ItemType CurrentItemType => HeldItem.CurrentItemType;
+
+        /// <summary>Material of the item in hand, MAT_GENERIC if empty or not recognised.</summary>
+        public MaterialType CurrentMaterial => HeldItem.CurrentMaterial;
 
         /// <summary>Other code (or other mods) can subscribe to this to react to changes.</summary>
         public event Action<ItemStack> HeldItemChanged;
@@ -180,6 +608,7 @@ public class IVRWSModSystem : ModSystem
 
         private void OnPlayerSpawn(IClientPlayer player)
         {
+            capi.ShowChatMessage("I.V.R.W.S is running.");
             if (player.PlayerUID != capi.World.Player?.PlayerUID) return;
 
             // 3) Watch the hotbar itself, so we notice when the item in the
@@ -193,7 +622,7 @@ public class IVRWSModSystem : ModSystem
 
             lastKey = null; // force a report on every spawn (also after death)
             CheckHeldItem();
-            capi.ShowChatMessage("I.V.R.W.S is running.");
+            
         }
 
         private void OnActiveSlotChanged(ActiveSlotChangeEventArgs args)
@@ -222,13 +651,164 @@ public class IVRWSModSystem : ModSystem
             CurrentItemId = stack?.Id;
             CurrentItemCode = stack?.Collectible?.Code?.ToString();
 
+            // Type and material (GENERIC when the hand is empty or the item isn't recognised).
+            HeldItem.CurrentItemID = CurrentItemCode ?? "";
+            HeldItem.CurrentItemType = GetItemType(stack?.Collectible);
+            HeldItem.CurrentMaterial = GetMaterialType(stack?.Collectible);
+
             capi.ShowChatMessage(stack == null
                 ? "Your hand is empty."
-                : $"Holding {stack.GetName()} | code: {CurrentItemCode} | id: {stack.Id} ({stack.Class})"); 
+                : $"Holding {stack.GetName()} | code: {CurrentItemCode} | id: {stack.Id} ({stack.Class}) | type: {HeldItem.CurrentItemType} | material: {HeldItem.CurrentMaterial}"); 
 
             HeldItemChanged?.Invoke(stack);
 
-            
+            if(stack != null)
+            {
+                AssignWeight(HeldItem.CurrentItemType,HeldItem.CurrentMaterial);
+            }
+        }
+
+        /// <summary>
+        /// Works out what kind of item this is from its code, e.g. "game:axe-felling-copper" -> axe, type "felling".
+        /// Anything not recognised (or no item) is ITEM_GENERIC.
+        /// </summary>
+        public static ItemType GetItemType(CollectibleObject? item)
+        {
+            if (item?.Code == null) return ItemType.ITEM_GENERIC;
+
+            string kind = item.Code.FirstCodePart();     // "axe", "spear", "blade", "hammer"...
+            string type = item.Variant?["type"] ?? "";   // "felling", "falx", "generic"... (empty if none)
+
+            switch (kind)
+            {
+                case "axe":
+                    switch (type)
+                    {
+                        case "":                                   // stone axes have no type
+                        case "felling":   return ItemType.ITEM_FELLINGAXE;
+                        case "bearded":   return ItemType.ITEM_BEARDEDAXE;
+                        case "battle":    return ItemType.ITEM_BATTLEAXE;
+                        case "bardiche":  return ItemType.ITEM_BARDICHE;
+                        case "dane":      return ItemType.ITEM_DANEAXE;
+                        case "double":    return ItemType.ITEM_DOUBLEAXE;
+                        case "scrap":     return ItemType.ITEM_SCRAPAXE;
+                        default:          return ItemType.ITEM_AXE;
+                    }
+
+                case "spear":
+                    switch (type)
+                    {
+                        case "scrap":     return ItemType.ITEM_SCRAPSPEAR;
+                        case "boar":      return ItemType.ITEM_BOARSPEAR;
+                        case "voulge":    return ItemType.ITEM_VOULGE;
+                        case "fork":      return ItemType.ITEM_WARFORK;
+                        case "ranseur":   return ItemType.ITEM_RANSEUR;
+                        default:          // "generic" (and anything unknown): stone or metal by material
+                            return GetMaterialType(item) == MaterialType.MAT_STONE ? ItemType.ITEM_STONESPEAR : ItemType.ITEM_METALSPEAR;
+                    }
+
+                case "blade":
+                    switch (type)
+                    {
+                        case "falx":         return ItemType.ITEM_FALX;
+                        case "arming":       return ItemType.ITEM_ARMINGSWORD;
+                        case "falchion":     return ItemType.ITEM_FALCHION;
+                        case "greatsword":   return ItemType.ITEM_GREATSWORD;
+                        case "katana":       return ItemType.ITEM_KATANA;
+                        case "kopis":        return ItemType.ITEM_KOPIS;
+                        case "rhomphaia":    return ItemType.ITEM_RHOMPHAIA;
+                        case "sabre":        return ItemType.ITEM_SABRE;
+                        case "short":        return ItemType.ITEM_SHORTSWORD;
+                        case "sidesword":    return ItemType.ITEM_SIDESWORD;
+                        case "blackguard":   return ItemType.ITEM_BLACKGUARDSWORD;
+                        case "longsword":    return ItemType.ITEM_LONGSWORD;
+                        case "forlorn":      return ItemType.ITEM_FORLORNSWORD;
+                        case "scrap":        return ItemType.ITEM_SCRAPBLADE;
+                        case "gladius":      return ItemType.ITEM_GLADIUS;
+                        case "claymore":     return ItemType.ITEM_CLAYMORE;
+                        case "macuahuitl1":
+                        case "macuahuitl2":  return ItemType.ITEM_MACUAHUITL;
+                        default:             return ItemType.ITEM_SWORD;
+                    }
+
+                case "club":
+                    switch (type)
+                    {
+                        case "scrap":        return ItemType.ITEM_SCRAPCLUB;
+                        case "scrapmace":    return ItemType.ITEM_SCRAPMACE;
+                        case "flanged":      return ItemType.ITEM_FLANGEDMACE;
+                        case "mace":         return ItemType.ITEM_MACE;
+                        case "maul":         return ItemType.ITEM_MAUL;
+                        case "studded":      return ItemType.ITEM_STUDDEDCLUB;
+                        case "warhammer":    return ItemType.ITEM_WARHAMMER;
+                        case "morningstar":  return ItemType.ITEM_MORNINGSTAR;
+                        case "spiked":       return ItemType.ITEM_SPIKEDCLUB;
+                        default:             return ItemType.ITEM_CLUB;     // "generic" wooden club
+                    }
+
+                case "knife":
+                    switch (type)
+                    {
+                        case "dagger":       return ItemType.ITEM_DAGGER;
+                        case "stiletto":     return ItemType.ITEM_STILETTO;
+                        case "khanjar":      return ItemType.ITEM_KHANJAR;
+                        case "baselard":     return ItemType.ITEM_BASELARD;
+                        default:             return ItemType.ITEM_KNIFE;    // "generic" knife
+                    }
+
+                case "bow":             return ItemType.ITEM_BOW;
+                case "sling":           return ItemType.ITEM_SLING;
+                case "shield":          return ItemType.ITEM_SHIELD;
+
+                case "hammer":          return ItemType.ITEM_SMITHINGHAMMER;
+                case "hoe":             return ItemType.ITEM_HOE;
+                case "shovel":          return ItemType.ITEM_SHOVEL;
+                case "pickaxe":         return ItemType.ITEM_PICKAXE;
+                case "scythe":          return ItemType.ITEM_SCYTHE;
+                case "saw":             return ItemType.ITEM_SAW;
+                case "chisel":          return ItemType.ITEM_CHISEL;
+                case "cleaver":         return ItemType.ITEM_CLEAVER;
+                case "shears":          return ItemType.ITEM_SHEARS;
+                case "prospectingpick": return ItemType.ITEM_PROSPECTINGPICK;
+                default:                return ItemType.ITEM_GENERIC;
+            }
+        }
+
+        private static readonly string[] StoneMaterials =
+            { "chert", "granite", "andesite", "basalt", "obsidian", "peridotite", "flint" };
+
+        /// <summary>
+        /// Works out the item's material from its "material" or "metal" variant, e.g. "copper", "flint", "bone-chert".
+        /// Anything not recognised (or no item) is MAT_GENERIC.
+        /// </summary>
+        public static MaterialType GetMaterialType(CollectibleObject? item)
+        {
+            if (item == null) return MaterialType.MAT_GENERIC;
+
+            string material = item.Variant?["material"] ?? item.Variant?["metal"] ?? "";
+            switch (material)
+            {
+                case "scrap":         return MaterialType.MAT_SCRAP;
+                case "copper":        return MaterialType.MAT_COPPER;
+                case "tinbronze":     return MaterialType.MAT_TINBRONZE;
+                case "bismuthbronze": return MaterialType.MAT_BIZMUTHBRONZE;
+                case "blackbronze":   return MaterialType.MAT_BLACKBRONZE;
+                case "iron":          return MaterialType.MAT_IRON;
+                case "meteoriciron":  return MaterialType.MAT_METIRON;
+                case "steel":         return MaterialType.MAT_STEEL;
+                case "gold":
+                case "ornategold":    return MaterialType.MAT_GOLD;
+                case "silver":
+                case "ornatesilver":  return MaterialType.MAT_SILVER;
+            }
+
+            // Stone heads, including bone-handled ones ("bone-chert", "bonechert").
+            foreach (string stone in StoneMaterials)
+            {
+                if (material.EndsWith(stone)) return MaterialType.MAT_STONE;
+            }
+
+            return MaterialType.MAT_GENERIC;
         }
             
 
@@ -243,7 +823,4 @@ public class IVRWSModSystem : ModSystem
             if (hotbar != null) hotbar.SlotModified -= OnHotbarSlotModified;
             VrFeatures?.Dispose();
         }
-    }
-        
-    
 }
