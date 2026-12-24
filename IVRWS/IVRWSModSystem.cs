@@ -125,7 +125,7 @@ public class IVRWSModSystem : ModSystem
 
     // ---------------- Chat output ----------------
     /// <summary>Default for IVRWS's own chat messages (held item, "is running"). ".ivrws debug" toggles it in-game and saves the choice.</summary>
-    public const bool ChatOutputDefault = true;
+    public const bool ChatOutputDefault = false;
 
     private const string ClientConfigFile = "ivrws-client.json";
     private IVRWSClientConfig clientConfig = new IVRWSClientConfig();
@@ -663,7 +663,7 @@ public class IVRWSModSystem : ModSystem
 
         private void OnPlayerSpawn(IClientPlayer player)
         {
-            Chat("I.V.R.W.S is running.");
+            capi.ShowChatMessage("I.V.R.W.S is running. type .ivrw");
             if (player.PlayerUID != capi.World.Player?.PlayerUID) return;
 
             // 3) Watch the hotbar itself, so we notice when the item in the
@@ -718,6 +718,9 @@ public class IVRWSModSystem : ModSystem
             HeldItemChanged?.Invoke(stack);
 
             // Update the inertia for the new item (an empty hand goes back to the generic values).
+
+            AssignWeight(ItemType.ITEM_GENERIC, MaterialType.MAT_GENERIC); //reset values to default before assigning the item and material values
+
             AssignWeight(HeldItem.CurrentItemType, HeldItem.CurrentMaterial);
         }
 
