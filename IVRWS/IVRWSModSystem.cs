@@ -158,394 +158,401 @@ public class IVRWSModSystem : ModSystem
         FadeInTime = 0.2f,                // s: fade-in when a hand resumes
         SnapFrameTime = 0.1f,             // s: frames longer than this snap the spring
     };
+    /// <summary>
+    /// Sets the live inertia damping for the held item: the type sets the base values, then the material adjusts them.
+    /// Called by CheckHeldItem whenever the held item changes. Overrides ".vrvel inertia lindamp/angdamp" until the next change.
+    /// </summary>
     void AssignWeight(ItemType Type , MaterialType Material)
     {
+        // The config the inertia renderer reads every frame (InertiaSettings is only the starting point).
+        InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+        if (cfg == null) return; // server side, or VR features not started
 
       
         switch (Type) //Assign item linear and angular damping rate based on the item type
         {
             case ItemType.ITEM_GENERIC:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_STONESPEAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_METALSPEAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_FALX:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_FELLINGAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SMITHINGHAMMER:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_HOE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SHOVEL:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_KNIFE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_AXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_CLUB:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_PICKAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCYTHE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SAW:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_CHISEL:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_CLEAVER:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SHEARS:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_PROSPECTINGPICK:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             // ---- 1.23 weapons ----
             case ItemType.ITEM_BEARDEDAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BATTLEAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BARDICHE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_DANEAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_DOUBLEAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCRAPAXE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_ARMINGSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_FALCHION:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_GREATSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_KATANA:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_KOPIS:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_RHOMPHAIA:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SABRE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SHORTSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SIDESWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BLACKGUARDSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_LONGSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_FORLORNSWORD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCRAPBLADE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_GLADIUS:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_CLAYMORE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_MACUAHUITL:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCRAPCLUB:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCRAPMACE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_FLANGEDMACE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_MACE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_MAUL:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_STUDDEDCLUB:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_WARHAMMER:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_MORNINGSTAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SPIKEDCLUB:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SCRAPSPEAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BOARSPEAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_VOULGE:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_WARFORK:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_RANSEUR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_DAGGER:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_STILETTO:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_KHANJAR:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BASELARD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_BOW:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SLING:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             case ItemType.ITEM_SHIELD:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
 
             default:
-            InertiaSettings.AngularDampingRate = 60f;
-            InertiaSettings.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 60f;
+            cfg.LinearDampingRate = 50f;
             break;
         }
 
         switch (Material) //adjust the type values based on the material
         {
             case MaterialType.MAT_GENERIC:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_SCRAP:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_STONE:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_COPPER:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_TINBRONZE:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_BIZMUTHBRONZE:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_BLACKBRONZE:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_IRON:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_METIRON:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_STEEL:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_GOLD:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             case MaterialType.MAT_SILVER:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
 
             default:
-            InertiaSettings.AngularDampingRate = InertiaSettings.AngularDampingRate - 0;
-            InertiaSettings.LinearDampingRate = InertiaSettings.LinearDampingRate - 0;
+            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
+            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
         }
 
@@ -662,10 +669,8 @@ public class IVRWSModSystem : ModSystem
 
             HeldItemChanged?.Invoke(stack);
 
-            if(stack != null)
-            {
-                AssignWeight(HeldItem.CurrentItemType,HeldItem.CurrentMaterial);
-            }
+            // Update the inertia for the new item (an empty hand goes back to the generic values).
+            AssignWeight(HeldItem.CurrentItemType, HeldItem.CurrentMaterial);
         }
 
         /// <summary>
