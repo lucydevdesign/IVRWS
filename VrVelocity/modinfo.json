@@ -1,0 +1,14 @@
+{
+  "type": "code",
+  "modid": "vrvelocity",
+  "name": "VR Controller Velocity",
+  "authors": ["Lucille 'bookstar' Easton"],
+  "description": "Tracks VR controller velocity (linear and angular, both hands) with a HUD, peak speeds and optional CSV logging, plus spring-based hand inertia. Requires VR Story from https://vr-ry.com/",
+  "version": "0.3.0",
+  "side": "Client",
+  "requiredOnClient": false,
+  "requiredOnServer": false,
+  "dependencies": {
+    "game": "1.23.0-pre.3"
+  }
+}
