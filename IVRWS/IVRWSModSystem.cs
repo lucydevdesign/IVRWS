@@ -161,6 +161,8 @@ public class IVRWSModSystem : ModSystem
 
         // Air drag, per metre (0 = off): the faster the hand moves, the further the item trails behind it
         LinearDrag = 2f,
+        DragLever = 0.3f,                 // m: grip to the item's weight centre (drag there twists the item back)
+        DragTurnStrength = 100f,          // %: how strongly drag rotates the item (0 = off)
 
         // Wobble reduction, % (0 = no effect, 99 = max). They stack.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item

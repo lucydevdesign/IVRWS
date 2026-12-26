@@ -40,6 +40,17 @@ namespace IVRWS.Velocity
         /// </summary>
         public float LinearDrag { get; set; } = 2f;
 
+        /// <summary>
+        /// Metres from the grip to the item's weight centre, along the hand's forward axis. Drag acting there
+        /// twists the item backward against the hand's motion, like its weight pulling on your arm.
+        /// Longer = more twist from moving, and the item resists spinning more. 0 = drag doesn't rotate the item.
+        /// Use a negative value if the item points the other way.
+        /// </summary>
+        public float DragLever { get; set; } = 0.3f;
+
+        /// <summary>How strongly drag rotates the item, % (100 = physical for a weight at DragLever, 0 = off).</summary>
+        public float DragTurnStrength { get; set; } = 100f;
+
         // ---------- Angular damping modifiers (less wobble when braced with both hands) ----------
 
         // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).

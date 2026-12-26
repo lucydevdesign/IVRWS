@@ -218,6 +218,12 @@ namespace IVRWS.Velocity
             // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
             float drag = MathF.Max(0f, cfg.LinearDrag);
 
+            // Drag torque: the same drag acts on the item's weight centre, DragLever metres out along the grip's
+            // forward axis (-Z). Trailing behind the hand, it twists the item opposite to the way the hand moves.
+            float lever = cfg.DragLever;
+            float turnScale = MathF.Max(0f, cfg.DragTurnStrength) / 100f;
+            bool dragTurn = drag > 0f && turnScale > 0f && MathF.Abs(lever) > 1e-3f;
+
             for (int i = 0; i < steps; i++)
             {
                 // Linear: spring pull (semi-implicit Euler), then exponential damping.
@@ -231,11 +237,29 @@ namespace IVRWS.Velocity
                 var err = RotationVector(targetRot * Quaternion.Conjugate(h.Rot));
                 h.AngVel += err * (kr * hdt);
                 h.AngVel *= angDecay;
+                if (dragTurn) ApplyDragTorque(h, drag, lever, turnScale, hdt);
                 h.Rot = Quaternion.Normalize(Exp(h.AngVel * hdt) * h.Rot);
             }
 
             ClampPosition(h, targetPos, cfg.MaxOffset);
             ClampRotation(h, targetRot, cfg.MaxAngleDeg * MathF.PI / 180f);
+        }
+
+        /// <summary>
+        /// Quadratic drag on the item's weight centre turned into spin. The centre's velocity is the item's
+        /// velocity plus the spin carrying it round (w x r); drag a = -drag*|v|*v there gives torque r x a,
+        /// and for a weight on a lever the angular acceleration is (r x a) / |r|^2.
+        /// </summary>
+        private static void ApplyDragTorque(HandSim h, float drag, float lever, float turnScale, float hdt)
+        {
+            var r = Vector3.Transform(-Vector3.UnitZ, h.Rot) * lever;   // grip -> weight centre, room space
+            var vc = h.Vel + Vector3.Cross(h.AngVel, r);
+            float speed = vc.Length();
+            if (speed < 1e-5f) return;
+
+            var alpha = Vector3.Cross(r, vc * (-drag * speed)) * (turnScale / (lever * lever));
+            // Divide by (1 + rate*dt) so fast spins can't overshoot and flip direction (stable at any setting).
+            h.AngVel += alpha * (hdt / (1f + drag * speed * turnScale * hdt));
         }
 
         private static void ClampPosition(HandSim h, Vector3 target, float max)
