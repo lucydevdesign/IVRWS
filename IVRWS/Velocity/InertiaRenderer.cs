@@ -215,11 +215,16 @@ namespace IVRWS.Velocity
             float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
             float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * angDampScale) * hdt);
 
+            // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
+            float drag = MathF.Max(0f, cfg.LinearDrag);
+
             for (int i = 0; i < steps; i++)
             {
                 // Linear: spring pull (semi-implicit Euler), then exponential damping.
                 h.Vel += (targetPos - h.Pos) * (kp * hdt);
                 h.Vel *= linDecay;
+                if (drag > 0f)
+                    h.Vel /= 1f + drag * h.Vel.Length() * hdt;   // implicit form: stable at any speed, never reverses direction
                 h.Pos += h.Vel * hdt;
 
                 // Angular: error as a rotation vector (axis * angle) from sim to target, in room axes.

@@ -34,6 +34,12 @@ namespace IVRWS.Velocity
         /// <summary>Angular damping per second: each frame angular velocity *= exp(-AngularDampingRate * dt).</summary>
         public float AngularDampingRate { get; set; } = 60f;
 
+        /// <summary>
+        /// Air drag on the held item, per metre (0 = off). Force grows with speed squared: -Drag * |v| * v.
+        /// Makes the item trail further behind the hand on fast moves (e.g. thrusting forward), while slow moves barely change.
+        /// </summary>
+        public float LinearDrag { get; set; } = 2f;
+
         // ---------- Angular damping modifiers (less wobble when braced with both hands) ----------
 
         // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).

@@ -159,6 +159,9 @@ public class IVRWSModSystem : ModSystem
         LinearDampingRate = 50f,
         AngularDampingRate = 60f,
 
+        // Air drag, per metre (0 = off): the faster the hand moves, the further the item trails behind it
+        LinearDrag = 2f,
+
         // Wobble reduction, % (0 = no effect, 99 = max). They stack.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item
         LockedGripWobbleReduction = 33f,  // extra when the two-handed grip snaps on
@@ -200,9 +203,9 @@ public class IVRWSModSystem : ModSystem
 
             case ItemType.ITEM_METALSPEAR:
             cfg.AngularDampingRate = 20f;
-            cfg.LinearDampingRate = 10f;
-            cfg.AngularSpringStrength = 50f;
-            cfg.LinearSpringStrength = 50f;
+            cfg.LinearDampingRate = 13f;
+            cfg.AngularSpringStrength = 30f;
+            cfg.LinearSpringStrength = 30f;
             break;
 
             case ItemType.ITEM_FALX:

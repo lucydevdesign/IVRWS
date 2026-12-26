@@ -154,6 +154,8 @@ namespace IVRWS.Velocity
                 c => c.LinearDampingRate, (c, v) => c.LinearDampingRate = v),
             new("angdamp", "Angular damping per second: angular velocity *= exp(-angdamp * dt)", 0f, 300f,
                 c => c.AngularDampingRate, (c, v) => c.AngularDampingRate = v),
+            new("drag", "Air drag per metre (0 = off): fast moves make the item trail further behind your hand", 0f, 100f,
+                c => c.LinearDrag, (c, v) => c.LinearDrag = v),
             new("twohand", "% less wobble while gripping with both hands (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
                 c => c.TwoHandWobbleReduction, (c, v) => c.TwoHandWobbleReduction = v, "%"),
             new("locked", "% less wobble again when the two-handed grip snaps/locks on (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
