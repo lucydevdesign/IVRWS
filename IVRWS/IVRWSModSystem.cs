@@ -188,18 +188,21 @@ public class IVRWSModSystem : ModSystem
         switch (Type) //Assign item linear and angular damping rate based on the item type
         {
             case ItemType.ITEM_GENERIC:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
+            capi.TriggerChatMessage(".vrvel inertia defaults");
             break;
 
             case ItemType.ITEM_STONESPEAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 20f;
+            cfg.LinearDampingRate = 10f;
+            cfg.AngularSpringStrength = 50f;
+            cfg.LinearSpringStrength = 50f;
             break;
 
             case ItemType.ITEM_METALSPEAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
+            cfg.AngularDampingRate = 20f;
+            cfg.LinearDampingRate = 10f;
+            cfg.AngularSpringStrength = 50f;
+            cfg.LinearSpringStrength = 50f;
             break;
 
             case ItemType.ITEM_FALX:
@@ -499,8 +502,7 @@ public class IVRWSModSystem : ModSystem
             break;
 
             default:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
+            capi.TriggerChatMessage(".vrvel inertia defaults");
             break;
         }
 
