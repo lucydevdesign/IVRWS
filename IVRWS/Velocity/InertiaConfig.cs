@@ -87,12 +87,6 @@ namespace IVRWS.Velocity
         /// <summary>Largest rotational lag, degrees.</summary>
         public float MaxAngleDeg { get; set; } = 60f;
 
-        /// <summary>
-        /// Seconds the lag takes to fade out once a hand stops being simulated (grab, untracked,
-        /// inertia turned off) before the spring resets. 0 = reset at once.
-        /// </summary>
-        public float ResetDelay { get; set; } = 0.3f;
-
         /// <summary>A separate copy, so changing it doesn't change the original.</summary>
         public InertiaConfig Clone() => (InertiaConfig)MemberwiseClone();
     }

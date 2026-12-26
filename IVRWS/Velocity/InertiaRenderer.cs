@@ -66,8 +66,8 @@ namespace IVRWS.Velocity
             {
                 bool active = ShouldSimulate(h.Right, cfg);
 
-                // No pose (no session / untracked) or nothing to fade out: drop the offset.
-                if (!vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot) || (!active && !h.Started))
+                // Not simulating (no pose, grabbed, untracked, inertia off...): drop the offset and reset at once.
+                if (!active || !vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot))
                 {
                     Stop(h);
                     continue;
@@ -80,7 +80,6 @@ namespace IVRWS.Velocity
                 {
                     // Starting fresh: spring at the controller, so there's no lag to jump.
                     ResetState(h, targetPos, targetRot);
-                    h.Weight = 0;
                     h.Started = true;
                 }
                 else if (recentered)
@@ -100,25 +99,14 @@ namespace IVRWS.Velocity
                     if (into < 0) h.Vel -= n * into;
                 }
 
-                // Full effect while active; once inactive, fade out over ResetDelay, then reset.
-                h.Weight = active
-                    ? 1f
-                    : (cfg.ResetDelay <= 0 ? 0f : MathF.Max(0f, h.Weight - dt / cfg.ResetDelay));
-                if (h.Weight <= 0f && !active)
-                {
-                    Stop(h);
-                    continue;
-                }
-
-                // Offset = simulated pose relative to the controller, scaled by the fade weight.
+                // Offset = simulated pose relative to the controller.
                 // VR Story draws: position = grip + offset, rotation = turn * grip  =>  turn = sim * grip^-1.
-                var d = (h.Pos - targetPos) * h.Weight;
+                var d = h.Pos - targetPos;
                 h.Lag = d.Length();
                 offset.Set(d.X, d.Y, d.Z);
 
                 var t = Quaternion.Normalize(h.Rot * Quaternion.Conjugate(targetRot));
-                if (t.W < 0) t = Quaternion.Negate(t); // shortest path before blending
-                t = Quaternion.Slerp(Quaternion.Identity, t, h.Weight);
+                if (t.W < 0) t = Quaternion.Negate(t); // shortest path
                 turn[0] = t.X; turn[1] = t.Y; turn[2] = t.Z; turn[3] = t.W;
 
                 if (!vr.SetHandOffset(OffsetId, h.Right, offset, turn))
@@ -310,7 +298,6 @@ namespace IVRWS.Velocity
             if (h.Started) vr.ClearHandOffset(OffsetId, h.Right); // drop now, don't wait for the 0.25 s timeout
             h.Started = false;
             h.Lag = 0;
-            h.Weight = 0;
         }
 
         public void Dispose()
@@ -325,7 +312,6 @@ namespace IVRWS.Velocity
             public Vector3 Pos, Vel, AngVel;
             public Quaternion Rot = Quaternion.Identity;
             public float Lag;
-            public float Weight;  // 0..1 fade of the effect
             public HandSim(bool right) { Right = right; }
         }
     }

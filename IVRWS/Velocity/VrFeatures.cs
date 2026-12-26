@@ -178,8 +178,6 @@ namespace IVRWS.Velocity
                 c => c.MaxOffset, (c, v) => c.MaxOffset = v),
             new("maxangle", "Largest rotational lag, degrees", 0f, 180f,
                 c => c.MaxAngleDeg, (c, v) => c.MaxAngleDeg = v),
-            new("resetdelay", "Seconds the lag fades out before the spring resets (0 = at once)", 0f, 5f,
-                c => c.ResetDelay, (c, v) => c.ResetDelay = v),
         };
 
         private void RegisterInertiaCommands(IChatCommand root, CommandArgumentParsers parsers)

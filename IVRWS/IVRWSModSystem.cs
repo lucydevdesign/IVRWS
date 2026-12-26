@@ -172,10 +172,9 @@ public class IVRWSModSystem : ModSystem
         SpreadMax = 0.7f,                 // m: spacing where it is full
         DampingBlendTime = 0.15f,         // s: how fast damping eases to a new value
 
-        // Limits and timing
+        // Limits
         MaxOffset = 0.25f,                // m
         MaxAngleDeg = 60f,                // degrees
-        ResetDelay = 0.3f,                // s: fade-out before the spring resets
     };
     /// <summary>
     /// Sets the live inertia damping for the held item: the type sets the base values, then the material adjusts them.
