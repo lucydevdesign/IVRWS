@@ -51,7 +51,7 @@ namespace IVRWS.Velocity
         /// <summary>How strongly drag rotates the item, % (100 = physical for a weight at DragLever, 0 = off).</summary>
         public float DragTurnStrength { get; set; } = 100f;
 
-        // ---------- Angular damping modifiers (less wobble when braced with both hands) ----------
+        // ---------- Damping modifiers (less wobble when braced with both hands; apply to linear and angular damping) ----------
 
         // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).
         // A reduction r multiplies angular damping by 1 / (1 - r), and they stack:
@@ -92,12 +92,6 @@ namespace IVRWS.Velocity
         /// inertia turned off) before the spring resets. 0 = reset at once.
         /// </summary>
         public float ResetDelay { get; set; } = 0.3f;
-
-        /// <summary>Seconds the lag takes to fade back in when a hand starts being simulated again.</summary>
-        public float FadeInTime { get; set; } = 0.2f;
-
-        /// <summary>A frame longer than this many seconds (a hitch or loading pause) snaps the spring.</summary>
-        public float SnapFrameTime { get; set; } = 0.1f;
 
         /// <summary>A separate copy, so changing it doesn't change the original.</summary>
         public InertiaConfig Clone() => (InertiaConfig)MemberwiseClone();

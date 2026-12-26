@@ -164,7 +164,7 @@ public class IVRWSModSystem : ModSystem
         DragLever = 0.3f,                 // m: grip to the item's weight centre (drag there twists the item back)
         DragTurnStrength = 100f,          // %: how strongly drag rotates the item (0 = off)
 
-        // Wobble reduction, % (0 = no effect, 99 = max). They stack.
+        // Wobble reduction, % (0 = no effect, 99 = max). They stack, and apply to position and rotation damping.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item
         LockedGripWobbleReduction = 33f,  // extra when the two-handed grip snaps on
         SpreadWobbleReduction = 67f,      // extra at full hand spacing
@@ -176,8 +176,6 @@ public class IVRWSModSystem : ModSystem
         MaxOffset = 0.25f,                // m
         MaxAngleDeg = 60f,                // degrees
         ResetDelay = 0.3f,                // s: fade-out before the spring resets
-        FadeInTime = 0.2f,                // s: fade-in when a hand resumes
-        SnapFrameTime = 0.1f,             // s: frames longer than this snap the spring
     };
     /// <summary>
     /// Sets the live inertia damping for the held item: the type sets the base values, then the material adjusts them.

@@ -45,7 +45,7 @@ namespace IVRWS.Velocity
         /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
         public float GetLag(bool rightHand) => hands[rightHand ? 1 : 0].Lag;
 
-        /// <summary>Current angular damping multiplier (from two-handed grip, lock and spacing).</summary>
+        /// <summary>Current damping multiplier from two-handed grip, lock and spacing. Applies to linear and angular damping.</summary>
         public float AngularDampingMultiplier { get; private set; } = 1f;
 
         /// <summary>Distance between the two grips, metres (0 when unknown).</summary>
@@ -78,14 +78,14 @@ namespace IVRWS.Velocity
 
                 if (!h.Started)
                 {
-                    // Starting fresh: spring at the controller, effect fades in from zero.
+                    // Starting fresh: spring at the controller, so there's no lag to jump.
                     ResetState(h, targetPos, targetRot);
                     h.Weight = 0;
                     h.Started = true;
                 }
-                else if (recentered || dt > cfg.SnapFrameTime)
+                else if (recentered)
                 {
-                    // The room frame moved, or a long hitch: snap so the hand isn't flung.
+                    // The room frame moved: snap so the hand isn't flung.
                     ResetState(h, targetPos, targetRot);
                 }
 
@@ -100,9 +100,9 @@ namespace IVRWS.Velocity
                     if (into < 0) h.Vel -= n * into;
                 }
 
-                // Fade in while active; once inactive, fade out over ResetDelay, then reset.
+                // Full effect while active; once inactive, fade out over ResetDelay, then reset.
                 h.Weight = active
-                    ? (cfg.FadeInTime <= 0 ? 1f : MathF.Min(1f, h.Weight + dt / cfg.FadeInTime))
+                    ? 1f
                     : (cfg.ResetDelay <= 0 ? 0f : MathF.Max(0f, h.Weight - dt / cfg.ResetDelay));
                 if (h.Weight <= 0f && !active)
                 {
@@ -196,7 +196,7 @@ namespace IVRWS.Velocity
         /// <summary>Total wobble reduction, %, for the current multiplier.</summary>
         public float WobbleReductionPercent => (1f - 1f / MathF.Max(1f, AngularDampingMultiplier)) * 100f;
 
-        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float angDampScale)
+        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float dampScale)
         {
             // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
@@ -212,8 +212,9 @@ namespace IVRWS.Velocity
 
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
-            float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
-            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * angDampScale) * hdt);
+            // dampScale (two-handed grip, lock, spacing) steadies both position and rotation.
+            float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate * dampScale) * hdt);
+            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * dampScale) * hdt);
 
             // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
             float drag = MathF.Max(0f, cfg.LinearDrag);

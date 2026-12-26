@@ -180,10 +180,6 @@ namespace IVRWS.Velocity
                 c => c.MaxAngleDeg, (c, v) => c.MaxAngleDeg = v),
             new("resetdelay", "Seconds the lag fades out before the spring resets (0 = at once)", 0f, 5f,
                 c => c.ResetDelay, (c, v) => c.ResetDelay = v),
-            new("fadein", "Seconds the lag fades back in when a hand resumes (0 = at once)", 0f, 5f,
-                c => c.FadeInTime, (c, v) => c.FadeInTime = v),
-            new("snaptime", "A frame longer than this many seconds snaps the spring", 0.02f, 2f,
-                c => c.SnapFrameTime, (c, v) => c.SnapFrameTime = v),
         };
 
         private void RegisterInertiaCommands(IChatCommand root, CommandArgumentParsers parsers)
