@@ -662,7 +662,62 @@ public class IVRWSModSystem : ModSystem
                         api.StoreModConfig(clientConfig, ClientConfigFile);
                         return TextCommandResult.Success("IVRWS debug messages " + (on ? "on." : "off."));
                     })
-                .EndSubCommand();
+                .EndSubCommand()
+                .BeginSubCommand("export")
+                    .WithDescription("Save the held item's current physics settings to <ItemName>_PhysConf.txt")
+                    .HandleWith(_ => ExportHeldItemPhysConf());
+        }
+
+        /// <summary>
+        /// Writes every inertia setting currently in effect (after AssignWeight) for the held item to
+        /// VintagestoryData/IVRWS/PhysConf/&lt;ItemName&gt;_PhysConf.txt, and replies with the full path.
+        /// </summary>
+        private TextCommandResult ExportHeldItemPhysConf()
+        {
+            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+            if (stack == null) return TextCommandResult.Error("You're not holding anything to export.");
+
+            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+            if (cfg == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported), so there's nothing to export.");
+
+            // File name: the item's name with everything but letters, digits, - and _ removed ("Copper falx" -> "Copperfalx").
+            string name = stack.GetName() ?? "";
+            var clean = new System.Text.StringBuilder();
+            foreach (char ch in name)
+                if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_') clean.Append(ch);
+            if (clean.Length == 0) clean.Append(stack.Collectible?.Code?.Path?.Replace(" ", "") ?? "UnknownItem");
+            string fileName = clean + "_PhysConf.txt";
+
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("# IVRWS physics settings for " + name);
+            sb.AppendLine("# Exported " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", inv));
+            sb.AppendLine("ItemName = " + name);
+            sb.AppendLine("ItemCode = " + stack.Collectible?.Code);
+            sb.AppendLine("ItemType = " + GetItemType(stack.Collectible));
+            sb.AppendLine("Material = " + GetMaterialType(stack.Collectible));
+            sb.AppendLine();
+            // Every setting in InertiaConfig, so new settings are included automatically.
+            foreach (var prop in typeof(InertiaConfig).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
+                object? value = prop.GetValue(cfg);
+                sb.AppendLine(prop.Name + " = " + Convert.ToString(value, inv));
+            }
+
+            try
+            {
+                string dir = System.IO.Path.Combine(capi!.GetOrCreateDataPath("IVRWS"), "PhysConf");
+                System.IO.Directory.CreateDirectory(dir);
+                string path = System.IO.Path.Combine(dir, fileName);
+                System.IO.File.WriteAllText(path, sb.ToString());
+                return TextCommandResult.Success("Exported " + name + " physics settings to " + path);
+            }
+            catch (Exception e)
+            {
+                Mod.Logger.Error("IVRWS export failed: {0}", e);
+                return TextCommandResult.Error("Couldn't write " + fileName + ": " + e.Message);
+            }
         }
 
         private void OnPlayerSpawn(IClientPlayer player)
