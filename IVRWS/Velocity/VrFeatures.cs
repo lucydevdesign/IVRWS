@@ -26,6 +26,12 @@ namespace IVRWS.Velocity
         /// <summary>Current inertia settings (live; changes apply next frame).</summary>
         public InertiaConfig InertiaConfig => inertiaConfig;
 
+        /// <summary>
+        /// Puts the live inertia settings back to the ones given in code (IVRWSModSystem.InertiaSettings), straight away.
+        /// Not saved to the config file. Used when the held item changes, before its PhysConf json is applied.
+        /// </summary>
+        public void ResetInertiaToDefaults() => inertiaConfig = codeSettings.Clone();
+
         /// <summary>Raised once per frame, on the main thread, after both hands are sampled.</summary>
         public event Action<HandVelocity, HandVelocity>? VelocityUpdated;
 

@@ -26,6 +26,11 @@
   </Content>
 </ItemGroup>
 
+<!-- Default PhysConf files: built into the DLL, used for items that have no file in VintagestoryData/IVRWS/PhysConf. -->
+<ItemGroup>
+  <EmbeddedResource Include="PhysConfDefaults\*.json" LogicalName="PhysConfDefaults/%(Filename)%(Extension)" />
+</ItemGroup>
+
 <ItemGroup>
   <Reference Include="vr-ry">
     <HintPath>libs\vr-ry.dll</HintPath>

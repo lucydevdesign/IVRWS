@@ -177,406 +177,142 @@ public class IVRWSModSystem : ModSystem
         MaxAngleDeg = 60f,                // degrees
     };
     /// <summary>
-    /// Sets the live inertia damping for the held item: the type sets the base values, then the material adjusts them.
-    /// Called by CheckHeldItem whenever the held item changes. Overrides ".vrvel inertia lindamp/angdamp" until the next change.
+    /// Sets the live inertia settings for the held item. Every time the held item changes, the settings go back to the
+    /// defaults in InertiaSettings above, then the item's exported PhysConf/&lt;ItemName&gt;_PhysConf.json (made with
+    /// ".ivrws export") is applied. Items without a file use the defaults. Returns a chat message, or null if there's no file.
     /// </summary>
-    void AssignWeight(ItemType Type , MaterialType Material)
+    string? AssignWeight(ItemStack? stack)
     {
-        // The config the inertia renderer reads every frame (InertiaSettings is only the starting point).
-        InertiaConfig? cfg = VrFeatures?.InertiaConfig;
-        if (cfg == null) return; // server side, or VR features not started
-
-      
-        switch (Type) //Assign item linear and angular damping rate based on the item type
-        {
-            case ItemType.ITEM_GENERIC:
-            capi.TriggerChatMessage(".vrvel inertia defaults");
-            break;
-
-            case ItemType.ITEM_STONESPEAR:
-            cfg.AngularDampingRate = 20f;
-            cfg.LinearDampingRate = 10f;
-            cfg.AngularSpringStrength = 50f;
-            cfg.LinearSpringStrength = 50f;
-            break;
-
-            case ItemType.ITEM_METALSPEAR:
-            cfg.AngularDampingRate = 20f;
-            cfg.LinearDampingRate = 13f;
-            cfg.AngularSpringStrength = 30f;
-            cfg.LinearSpringStrength = 30f;
-            break;
-
-            case ItemType.ITEM_FALX:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_FELLINGAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SMITHINGHAMMER:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_HOE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SHOVEL:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_KNIFE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_AXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_CLUB:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_PICKAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCYTHE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SAW:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_CHISEL:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_CLEAVER:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SHEARS:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_PROSPECTINGPICK:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            // ---- 1.23 weapons ----
-            case ItemType.ITEM_BEARDEDAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BATTLEAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BARDICHE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_DANEAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_DOUBLEAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCRAPAXE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_ARMINGSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_FALCHION:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_GREATSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_KATANA:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_KOPIS:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_RHOMPHAIA:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SABRE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SHORTSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SIDESWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BLACKGUARDSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_LONGSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_FORLORNSWORD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCRAPBLADE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_GLADIUS:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_CLAYMORE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_MACUAHUITL:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCRAPCLUB:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCRAPMACE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_FLANGEDMACE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_MACE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_MAUL:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_STUDDEDCLUB:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_WARHAMMER:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_MORNINGSTAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SPIKEDCLUB:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SCRAPSPEAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BOARSPEAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_VOULGE:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_WARFORK:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_RANSEUR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_DAGGER:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_STILETTO:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_KHANJAR:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BASELARD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_BOW:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SLING:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            case ItemType.ITEM_SHIELD:
-            cfg.AngularDampingRate = 60f;
-            cfg.LinearDampingRate = 50f;
-            break;
-
-            default:
-            capi.TriggerChatMessage(".vrvel inertia defaults");
-            break;
-        }
-
-        switch (Material) //adjust the type values based on the material
+        if (VrFeatures?.InertiaConfig == null) return null; // server side, or VR features not started
+
+        // Start from the defaults, so nothing from the previous item's file is left over.
+        VrFeatures.ResetInertiaToDefaults();
+
+        // Then the values from the item's json file, if it has one.
+        string? fileMsg = ApplyHeldItemPhysConf(stack, out _);
+
+        // Then the material: multiplies drag, both damping rates and both spring strengths.
+        MaterialType material = GetMaterialType(stack?.Collectible);
+        CurrentMaterialMods = GetMaterialMods(material);
+        CurrentMaterialMods.ApplyTo(VrFeatures.InertiaConfig);
+
+        string? matMsg = CurrentMaterialMods.IsNone ? null : "Material " + material + ": " + CurrentMaterialMods;
+        return fileMsg == null ? matMsg : matMsg == null ? fileMsg : fileMsg + " | " + matMsg;
+    }
+
+    /// <summary>The material multipliers in effect for the held item (set by AssignWeight).</summary>
+    public MaterialMods CurrentMaterialMods { get; private set; } = new MaterialMods();
+
+    /// <summary>
+    /// How each material changes the held item's physics. Each value multiplies the setting:
+    /// 1 = no change, 1.5 = 50% more, 0.5 = half. Drag = LinearDrag, LinearDamping = LinearDampingRate,
+    /// AngularDamping = AngularDampingRate, LinearSpring/AngularSpring = the spring strengths.
+    /// </summary>
+    public static MaterialMods GetMaterialMods(MaterialType material)
+    {
+        var mod = new MaterialMods();
+        switch (material) //adjust drag, damping and springs based on the material
         {
             case MaterialType.MAT_GENERIC:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_SCRAP:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_STONE:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_COPPER:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_TINBRONZE:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_BIZMUTHBRONZE:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_BLACKBRONZE:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_IRON:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_METIRON:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_STEEL:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_GOLD:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             case MaterialType.MAT_SILVER:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
+            mod.Drag = 1f;
+            mod.LinearDamping = 1f;
+            mod.AngularDamping = 1f;
+            mod.LinearSpring = 1f;
+            mod.AngularSpring = 1f;
             break;
 
             default:
-            cfg.AngularDampingRate = cfg.AngularDampingRate - 0;
-            cfg.LinearDampingRate = cfg.LinearDampingRate - 0;
             break;
         }
-
-        
+        return mod;
     }
 
 
@@ -664,13 +400,42 @@ public class IVRWSModSystem : ModSystem
                     })
                 .EndSubCommand()
                 .BeginSubCommand("export")
-                    .WithDescription("Save the held item's current physics settings to <ItemName>_PhysConf.txt")
-                    .HandleWith(_ => ExportHeldItemPhysConf());
+                    .WithDescription("Save the held item's current physics settings to <ItemName>_PhysConf.json")
+                    .HandleWith(_ => ExportHeldItemPhysConf())
+                .EndSubCommand()
+                .BeginSubCommand("load")
+                    .WithDescription("Reset to defaults and apply the held item's <ItemName>_PhysConf.json again (e.g. after editing it)")
+                    .HandleWith(_ => LoadHeldItemPhysConfCommand())
+                .EndSubCommand();
+        }
+
+        // ---------------- Per-item physics files (VintagestoryData/IVRWS/PhysConf/<ItemName>_PhysConf.json) ----------------
+
+        private static readonly System.Reflection.PropertyInfo[] PhysConfProps =
+            Array.FindAll(typeof(InertiaConfig).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance),
+                p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0);
+
+        /// <summary>The folder the item files live in (created if missing).</summary>
+        private string PhysConfDir()
+        {
+            string dir = System.IO.Path.Combine(capi.GetOrCreateDataPath("IVRWS"), "PhysConf");
+            System.IO.Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        /// <summary>"Copper falx" -> "Copperfalx_PhysConf.json": letters, digits, - and _ only.</summary>
+        private static string PhysConfFileName(ItemStack stack)
+        {
+            var clean = new System.Text.StringBuilder();
+            foreach (char ch in stack.GetName() ?? "")
+                if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_') clean.Append(ch);
+            if (clean.Length == 0) clean.Append(stack.Collectible?.Code?.Path?.Replace(" ", "") ?? "UnknownItem");
+            return clean + "_PhysConf.json";
         }
 
         /// <summary>
-        /// Writes every inertia setting currently in effect (after AssignWeight) for the held item to
-        /// VintagestoryData/IVRWS/PhysConf/&lt;ItemName&gt;_PhysConf.txt, and replies with the full path.
+        /// Writes every inertia setting currently in effect (the defaults, plus the item's file if it has one) for the held item
+        /// to PhysConf/&lt;ItemName&gt;_PhysConf.json, and replies with the full path.
         /// </summary>
         private TextCommandResult ExportHeldItemPhysConf()
         {
@@ -680,37 +445,31 @@ public class IVRWSModSystem : ModSystem
             InertiaConfig? cfg = VrFeatures?.InertiaConfig;
             if (cfg == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported), so there's nothing to export.");
 
-            // File name: the item's name with everything but letters, digits, - and _ removed ("Copper falx" -> "Copperfalx").
             string name = stack.GetName() ?? "";
-            var clean = new System.Text.StringBuilder();
-            foreach (char ch in name)
-                if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_') clean.Append(ch);
-            if (clean.Length == 0) clean.Append(stack.Collectible?.Code?.Path?.Replace(" ", "") ?? "UnknownItem");
-            string fileName = clean + "_PhysConf.txt";
+            string fileName = PhysConfFileName(stack);
 
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("# IVRWS physics settings for " + name);
-            sb.AppendLine("# Exported " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", inv));
-            sb.AppendLine("ItemName = " + name);
-            sb.AppendLine("ItemCode = " + stack.Collectible?.Code);
-            sb.AppendLine("ItemType = " + GetItemType(stack.Collectible));
-            sb.AppendLine("Material = " + GetMaterialType(stack.Collectible));
-            sb.AppendLine();
             // Every setting in InertiaConfig, so new settings are included automatically.
-            foreach (var prop in typeof(InertiaConfig).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            var settings = new System.Collections.Generic.Dictionary<string, object?>();
+            // Saved without the material multipliers (AssignWeight applies them again on load, so they'd count twice).
+            var unscaled = cfg.Clone();
+            CurrentMaterialMods.RemoveFrom(unscaled);
+            foreach (var prop in PhysConfProps) settings[prop.Name] = prop.GetValue(unscaled);
+
+            var file = new System.Collections.Generic.Dictionary<string, object?>
             {
-                if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
-                object? value = prop.GetValue(cfg);
-                sb.AppendLine(prop.Name + " = " + Convert.ToString(value, inv));
-            }
+                ["ItemName"] = name,
+                ["ItemCode"] = stack.Collectible?.Code?.ToString(),
+                ["ItemType"] = GetItemType(stack.Collectible).ToString(),
+                ["Material"] = GetMaterialType(stack.Collectible).ToString(),
+                ["Exported"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
+                ["Settings"] = settings,
+            };
 
             try
             {
-                string dir = System.IO.Path.Combine(capi!.GetOrCreateDataPath("IVRWS"), "PhysConf");
-                System.IO.Directory.CreateDirectory(dir);
-                string path = System.IO.Path.Combine(dir, fileName);
-                System.IO.File.WriteAllText(path, sb.ToString());
+                string path = System.IO.Path.Combine(PhysConfDir(), fileName);
+                System.IO.File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(file,
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                 return TextCommandResult.Success("Exported " + name + " physics settings to " + path);
             }
             catch (Exception e)
@@ -718,6 +477,97 @@ public class IVRWSModSystem : ModSystem
                 Mod.Logger.Error("IVRWS export failed: {0}", e);
                 return TextCommandResult.Error("Couldn't write " + fileName + ": " + e.Message);
             }
+        }
+
+        /// <summary>
+        /// If the held item has a PhysConf json (yours, or the built-in default), applies its "Settings" to the live inertia config.
+        /// Only the settings listed in the file change, so you can delete lines to keep the defaults for them.
+        /// Returns a short message, or null when there's no file.
+        /// </summary>
+        /// <summary>
+        /// The held item's PhysConf json: your own file in VintagestoryData/IVRWS/PhysConf wins; otherwise the default
+        /// built into the mod from the project's PhysConfDefaults folder. Null if neither exists.
+        /// <paramref name="source"/> says where it came from (the file path, or "built-in default ...").
+        /// </summary>
+        private string? ReadPhysConf(ItemStack stack, out string source)
+        {
+            string fileName = PhysConfFileName(stack);
+            string path = System.IO.Path.Combine(PhysConfDir(), fileName);
+            if (System.IO.File.Exists(path))
+            {
+                source = path;
+                return System.IO.File.ReadAllText(path);
+            }
+
+            using var stream = typeof(IVRWSModSystem).Assembly.GetManifestResourceStream("PhysConfDefaults/" + fileName);
+            if (stream != null)
+            {
+                source = "built-in default " + fileName;
+                using var reader = new System.IO.StreamReader(stream);
+                return reader.ReadToEnd();
+            }
+
+            source = path;
+            return null;
+        }
+
+        private string? ApplyHeldItemPhysConf(ItemStack? stack, out bool ok)
+        {
+            ok = false;
+            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+            if (stack == null || cfg == null || capi == null) return null;
+
+            string? json = ReadPhysConf(stack, out string path);
+            if (json == null) return null;
+
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(json,
+                    new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+                var root = doc.RootElement;
+                // Settings normally sit under "Settings"; a file with the settings at the top level works too.
+                var settings = root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("Settings", out var inner) ? inner : root;
+                if (settings.ValueKind != System.Text.Json.JsonValueKind.Object) return "Ignored " + path + ": no settings in it.";
+
+                int applied = 0;
+                var skipped = new System.Collections.Generic.List<string>();
+                foreach (var entry in settings.EnumerateObject())
+                {
+                    var prop = Array.Find(PhysConfProps, p => string.Equals(p.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+                    if (prop == null) { skipped.Add(entry.Name); continue; }
+
+                    var v = entry.Value;
+                    if (prop.PropertyType == typeof(bool) && (v.ValueKind == System.Text.Json.JsonValueKind.True || v.ValueKind == System.Text.Json.JsonValueKind.False))
+                        prop.SetValue(cfg, v.GetBoolean());
+                    else if (prop.PropertyType == typeof(float) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetSingle(out float f) && float.IsFinite(f))
+                        prop.SetValue(cfg, f);
+                    else { skipped.Add(entry.Name); continue; }
+                    applied++;
+                }
+
+                ok = true;
+                if (skipped.Count > 0) Mod.Logger.Warning("IVRWS: {0}: skipped unknown or invalid settings: {1}", path, string.Join(", ", skipped));
+                return "Applied " + applied + " settings from " + path + (skipped.Count > 0 ? " (skipped: " + string.Join(", ", skipped) + ")" : "");
+            }
+            catch (Exception e)
+            {
+                Mod.Logger.Warning("IVRWS: couldn't read {0}: {1}", path, e.Message);
+                return "Couldn't read " + path + ": " + e.Message;
+            }
+        }
+
+        private TextCommandResult LoadHeldItemPhysConfCommand()
+        {
+            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+            if (stack == null) return TextCommandResult.Error("You're not holding anything.");
+            if (VrFeatures?.InertiaConfig == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported).");
+
+            if (ReadPhysConf(stack, out string path) == null)
+                return TextCommandResult.Error("No file for " + stack.GetName() + ". Expected " + path + " (make one with .ivrws export).");
+
+            // Same as switching to the item: defaults, then its file, then the material.
+            string msg = AssignWeight(stack) ?? "Nothing applied from " + path;
+            return msg.StartsWith("Couldn't") || msg.StartsWith("Ignored") ? TextCommandResult.Error(msg) : TextCommandResult.Success(msg);
         }
 
         private void OnPlayerSpawn(IClientPlayer player)
@@ -778,9 +628,9 @@ public class IVRWSModSystem : ModSystem
 
             // Update the inertia for the new item (an empty hand goes back to the generic values).
 
-            AssignWeight(ItemType.ITEM_GENERIC, MaterialType.MAT_GENERIC); //reset values to default before assigning the item and material values
-
-            AssignWeight(HeldItem.CurrentItemType, HeldItem.CurrentMaterial);
+            // Defaults, then the item's exported PhysConf json (if it has one).
+            string? physConf = AssignWeight(stack);
+            if (physConf != null) Chat(physConf);
         }
 
         /// <summary>
@@ -944,4 +794,39 @@ public class IVRWSModSystem : ModSystem
 public class IVRWSClientConfig
 {
     public bool ChatOutput = true;
+}
+
+/// <summary>Multipliers a material applies to the held item's physics (1 = no change). See IVRWSModSystem.GetMaterialMods.</summary>
+public class MaterialMods
+{
+    public float Drag = 1f;
+    public float LinearDamping = 1f;
+    public float AngularDamping = 1f;
+    public float LinearSpring = 1f;
+    public float AngularSpring = 1f;
+
+    public bool IsNone => Drag == 1f && LinearDamping == 1f && AngularDamping == 1f && LinearSpring == 1f && AngularSpring == 1f;
+
+    public void ApplyTo(InertiaConfig cfg)
+    {
+        cfg.LinearDrag *= Drag;
+        cfg.LinearDampingRate *= LinearDamping;
+        cfg.AngularDampingRate *= AngularDamping;
+        cfg.LinearSpringStrength *= LinearSpring;
+        cfg.AngularSpringStrength *= AngularSpring;
+    }
+
+    /// <summary>Undoes ApplyTo (a multiplier of 0 or less can't be undone, so that value is left as is).</summary>
+    public void RemoveFrom(InertiaConfig cfg)
+    {
+        if (Drag > 0f) cfg.LinearDrag /= Drag;
+        if (LinearDamping > 0f) cfg.LinearDampingRate /= LinearDamping;
+        if (AngularDamping > 0f) cfg.AngularDampingRate /= AngularDamping;
+        if (LinearSpring > 0f) cfg.LinearSpringStrength /= LinearSpring;
+        if (AngularSpring > 0f) cfg.AngularSpringStrength /= AngularSpring;
+    }
+
+    public override string ToString() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+        "drag x{0:0.##}, lindamp x{1:0.##}, angdamp x{2:0.##}, linspring x{3:0.##}, angspring x{4:0.##}",
+        Drag, LinearDamping, AngularDamping, LinearSpring, AngularSpring);
 }
