@@ -1,8 +1,5 @@
 {
-  "ItemName": "Bismuth bronze spear",
-  "ItemCode": "game:spear-generic-bismuthbronze",
-  "ItemType": "ITEM_METALSPEAR",
-  "Material": "MAT_BIZMUTHBRONZE",
+  "ItemType": "ITEM_STONESPEAR",
   "Settings": {
     "Enabled": true,
     "LeftHand": true,
@@ -10,9 +7,9 @@
     "OnlyWhenHolding": true,
     "PositionFrequency": 6,
     "RotationFrequency": 7,
-    "LinearSpringStrength": 30,
-    "AngularSpringStrength": 30,
-    "LinearDampingRate": 13,
+    "LinearSpringStrength": 50,
+    "AngularSpringStrength": 50,
+    "LinearDampingRate": 10,
     "AngularDampingRate": 20,
     "LinearDrag": 2,
     "DragLever": 0.3,

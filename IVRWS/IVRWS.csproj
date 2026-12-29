@@ -26,9 +26,11 @@
   </Content>
 </ItemGroup>
 
-<!-- Default PhysConf files: built into the DLL, used for items that have no file in VintagestoryData/IVRWS/PhysConf. -->
+<!-- Default PhysConf files: built into the DLL, used when there's no file of the same name in VintagestoryData/IVRWS/PhysConf.
+     Types/<ItemType>_PhysConf.json = the settings for an item type; Materials/<Material>_Material.json = a material's multipliers. -->
 <ItemGroup>
-  <EmbeddedResource Include="PhysConfDefaults\*.json" LogicalName="PhysConfDefaults/%(Filename)%(Extension)" />
+  <EmbeddedResource Include="PhysConfDefaults\Types\*.json" LogicalName="PhysConfDefaults/Types/%(Filename)%(Extension)" />
+  <EmbeddedResource Include="PhysConfDefaults\Materials\*.json" LogicalName="PhysConfDefaults/Materials/%(Filename)%(Extension)" />
 </ItemGroup>
 
 <ItemGroup>

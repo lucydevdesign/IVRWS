@@ -1,0 +1,10 @@
+{
+  "Material": "MAT_IRON",
+  "Multipliers": {
+    "Drag": 1,
+    "LinearDamping": 1,
+    "AngularDamping": 1,
+    "LinearSpring": 1,
+    "AngularSpring": 1
+  }
+}

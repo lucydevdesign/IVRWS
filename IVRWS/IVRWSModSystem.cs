@@ -178,26 +178,29 @@ public class IVRWSModSystem : ModSystem
     };
     /// <summary>
     /// Sets the live inertia settings for the held item. Every time the held item changes, the settings go back to the
-    /// defaults in InertiaSettings above, then the item's exported PhysConf/&lt;ItemName&gt;_PhysConf.json (made with
-    /// ".ivrws export") is applied. Items without a file use the defaults. Returns a chat message, or null if there's no file.
+    /// defaults in InertiaSettings above, then the item TYPE's PhysConf/Types/&lt;ItemType&gt;_PhysConf.json is applied,
+    /// then the MATERIAL's multipliers (PhysConf/Materials/&lt;Material&gt;_Material.json, or GetMaterialMods if it has no file).
+    /// The two are separate, so e.g. every metal spear shares one type file and every copper item shares one material file.
+    /// Returns a chat message, or null if neither file was found.
     /// </summary>
     string? AssignWeight(ItemStack? stack)
     {
         if (VrFeatures?.InertiaConfig == null) return null; // server side, or VR features not started
 
-        // Start from the defaults, so nothing from the previous item's file is left over.
+        // Start from the defaults, so nothing from the previous item is left over.
         VrFeatures.ResetInertiaToDefaults();
+        if (stack == null) { CurrentMaterialMods = new MaterialMods(); return null; }
 
-        // Then the values from the item's json file, if it has one.
-        string? fileMsg = ApplyHeldItemPhysConf(stack, out _);
+        // Then the item type's settings.
+        string? typeMsg = ApplyItemTypePhysConf(GetItemType(stack.Collectible));
 
         // Then the material: multiplies drag, both damping rates and both spring strengths.
-        MaterialType material = GetMaterialType(stack?.Collectible);
-        CurrentMaterialMods = GetMaterialMods(material);
+        MaterialType material = GetMaterialType(stack.Collectible);
+        CurrentMaterialMods = LoadMaterialMods(material, out string? matMsg);
         CurrentMaterialMods.ApplyTo(VrFeatures.InertiaConfig);
+        if (matMsg == null && !CurrentMaterialMods.IsNone) matMsg = "Material " + material + ": " + CurrentMaterialMods;
 
-        string? matMsg = CurrentMaterialMods.IsNone ? null : "Material " + material + ": " + CurrentMaterialMods;
-        return fileMsg == null ? matMsg : matMsg == null ? fileMsg : fileMsg + " | " + matMsg;
+        return typeMsg == null ? matMsg : matMsg == null ? typeMsg : typeMsg + " | " + matMsg;
     }
 
     /// <summary>The material multipliers in effect for the held item (set by AssignWeight).</summary>
@@ -400,109 +403,62 @@ public class IVRWSModSystem : ModSystem
                     })
                 .EndSubCommand()
                 .BeginSubCommand("export")
-                    .WithDescription("Save the held item's current physics settings to <ItemName>_PhysConf.json")
+                    .WithDescription("Save the held item's settings to PhysConf/Types/<ItemType>_PhysConf.json and its material multipliers to PhysConf/Materials/<Material>_Material.json")
                     .HandleWith(_ => ExportHeldItemPhysConf())
                 .EndSubCommand()
                 .BeginSubCommand("load")
-                    .WithDescription("Reset to defaults and apply the held item's <ItemName>_PhysConf.json again (e.g. after editing it)")
+                    .WithDescription("Reset to defaults and apply the held item's type and material files again (e.g. after editing them)")
                     .HandleWith(_ => LoadHeldItemPhysConfCommand())
                 .EndSubCommand();
         }
 
-        // ---------------- Per-item physics files (VintagestoryData/IVRWS/PhysConf/<ItemName>_PhysConf.json) ----------------
+        // ---------------- Physics files (VintagestoryData/IVRWS/PhysConf) ----------------
+        // Item type and material are kept apart:
+        //   PhysConf/Types/<ItemType>_PhysConf.json     every inertia setting for that item type (e.g. ITEM_METALSPEAR)
+        //   PhysConf/Materials/<Material>_Material.json the material's multipliers for drag, both dampings and both springs
+        // A file there wins over the default of the same name built into the mod (the project's PhysConfDefaults folder).
+
+        private const string TypesFolder = "Types";
+        private const string MaterialsFolder = "Materials";
 
         private static readonly System.Reflection.PropertyInfo[] PhysConfProps =
             Array.FindAll(typeof(InertiaConfig).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance),
                 p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0);
 
-        /// <summary>The folder the item files live in (created if missing).</summary>
-        private string PhysConfDir()
+        private static readonly System.Reflection.FieldInfo[] MaterialFields =
+            typeof(MaterialMods).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+
+        private static readonly System.Text.Json.JsonDocumentOptions JsonReadOptions =
+            new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip };
+
+        /// <summary>PhysConf/&lt;folder&gt; in the game's data folder (created if missing).</summary>
+        private string PhysConfDir(string folder)
         {
-            string dir = System.IO.Path.Combine(capi.GetOrCreateDataPath("IVRWS"), "PhysConf");
+            string dir = System.IO.Path.Combine(capi.GetOrCreateDataPath("IVRWS"), "PhysConf", folder);
             System.IO.Directory.CreateDirectory(dir);
             return dir;
         }
 
-        /// <summary>"Copper falx" -> "Copperfalx_PhysConf.json": letters, digits, - and _ only.</summary>
-        private static string PhysConfFileName(ItemStack stack)
-        {
-            var clean = new System.Text.StringBuilder();
-            foreach (char ch in stack.GetName() ?? "")
-                if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_') clean.Append(ch);
-            if (clean.Length == 0) clean.Append(stack.Collectible?.Code?.Path?.Replace(" ", "") ?? "UnknownItem");
-            return clean + "_PhysConf.json";
-        }
+        public static string TypeFileName(ItemType type) => type + "_PhysConf.json";
+        public static string MaterialFileName(MaterialType material) => material + "_Material.json";
 
         /// <summary>
-        /// Writes every inertia setting currently in effect (the defaults, plus the item's file if it has one) for the held item
-        /// to PhysConf/&lt;ItemName&gt;_PhysConf.json, and replies with the full path.
+        /// Reads PhysConf/&lt;folder&gt;/&lt;fileName&gt;: your own file wins, otherwise the built-in default, otherwise null.
+        /// <paramref name="source"/> says where it came from (the full path, or "built-in default ...").
         /// </summary>
-        private TextCommandResult ExportHeldItemPhysConf()
+        private string? ReadPhysConfFile(string folder, string fileName, out string source)
         {
-            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
-            if (stack == null) return TextCommandResult.Error("You're not holding anything to export.");
-
-            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
-            if (cfg == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported), so there's nothing to export.");
-
-            string name = stack.GetName() ?? "";
-            string fileName = PhysConfFileName(stack);
-
-            // Every setting in InertiaConfig, so new settings are included automatically.
-            var settings = new System.Collections.Generic.Dictionary<string, object?>();
-            // Saved without the material multipliers (AssignWeight applies them again on load, so they'd count twice).
-            var unscaled = cfg.Clone();
-            CurrentMaterialMods.RemoveFrom(unscaled);
-            foreach (var prop in PhysConfProps) settings[prop.Name] = prop.GetValue(unscaled);
-
-            var file = new System.Collections.Generic.Dictionary<string, object?>
-            {
-                ["ItemName"] = name,
-                ["ItemCode"] = stack.Collectible?.Code?.ToString(),
-                ["ItemType"] = GetItemType(stack.Collectible).ToString(),
-                ["Material"] = GetMaterialType(stack.Collectible).ToString(),
-                ["Exported"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
-                ["Settings"] = settings,
-            };
-
-            try
-            {
-                string path = System.IO.Path.Combine(PhysConfDir(), fileName);
-                System.IO.File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(file,
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                return TextCommandResult.Success("Exported " + name + " physics settings to " + path);
-            }
-            catch (Exception e)
-            {
-                Mod.Logger.Error("IVRWS export failed: {0}", e);
-                return TextCommandResult.Error("Couldn't write " + fileName + ": " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// If the held item has a PhysConf json (yours, or the built-in default), applies its "Settings" to the live inertia config.
-        /// Only the settings listed in the file change, so you can delete lines to keep the defaults for them.
-        /// Returns a short message, or null when there's no file.
-        /// </summary>
-        /// <summary>
-        /// The held item's PhysConf json: your own file in VintagestoryData/IVRWS/PhysConf wins; otherwise the default
-        /// built into the mod from the project's PhysConfDefaults folder. Null if neither exists.
-        /// <paramref name="source"/> says where it came from (the file path, or "built-in default ...").
-        /// </summary>
-        private string? ReadPhysConf(ItemStack stack, out string source)
-        {
-            string fileName = PhysConfFileName(stack);
-            string path = System.IO.Path.Combine(PhysConfDir(), fileName);
+            string path = System.IO.Path.Combine(PhysConfDir(folder), fileName);
             if (System.IO.File.Exists(path))
             {
                 source = path;
                 return System.IO.File.ReadAllText(path);
             }
 
-            using var stream = typeof(IVRWSModSystem).Assembly.GetManifestResourceStream("PhysConfDefaults/" + fileName);
+            using var stream = typeof(IVRWSModSystem).Assembly.GetManifestResourceStream("PhysConfDefaults/" + folder + "/" + fileName);
             if (stream != null)
             {
-                source = "built-in default " + fileName;
+                source = "built-in default " + folder + "/" + fileName;
                 using var reader = new System.IO.StreamReader(stream);
                 return reader.ReadToEnd();
             }
@@ -511,22 +467,26 @@ public class IVRWSModSystem : ModSystem
             return null;
         }
 
-        private string? ApplyHeldItemPhysConf(ItemStack? stack, out bool ok)
-        {
-            ok = false;
-            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
-            if (stack == null || cfg == null || capi == null) return null;
+        /// <summary>The object under <paramref name="section"/>, or the whole file if it has no such section.</summary>
+        private static System.Text.Json.JsonElement SectionOrRoot(System.Text.Json.JsonElement root, string section) =>
+            root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty(section, out var inner) ? inner : root;
 
-            string? json = ReadPhysConf(stack, out string path);
+        /// <summary>
+        /// Applies the item type's Types/&lt;ItemType&gt;_PhysConf.json to the live inertia config. Only the settings listed in the
+        /// file change, so you can delete lines to keep the defaults for them. Returns a short message, or null when there's no file.
+        /// </summary>
+        private string? ApplyItemTypePhysConf(ItemType type)
+        {
+            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+            if (cfg == null || capi == null) return null;
+
+            string? json = ReadPhysConfFile(TypesFolder, TypeFileName(type), out string path);
             if (json == null) return null;
 
             try
             {
-                using var doc = System.Text.Json.JsonDocument.Parse(json,
-                    new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
-                var root = doc.RootElement;
-                // Settings normally sit under "Settings"; a file with the settings at the top level works too.
-                var settings = root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("Settings", out var inner) ? inner : root;
+                using var doc = System.Text.Json.JsonDocument.Parse(json, JsonReadOptions);
+                var settings = SectionOrRoot(doc.RootElement, "Settings");
                 if (settings.ValueKind != System.Text.Json.JsonValueKind.Object) return "Ignored " + path + ": no settings in it.";
 
                 int applied = 0;
@@ -545,14 +505,114 @@ public class IVRWSModSystem : ModSystem
                     applied++;
                 }
 
-                ok = true;
                 if (skipped.Count > 0) Mod.Logger.Warning("IVRWS: {0}: skipped unknown or invalid settings: {1}", path, string.Join(", ", skipped));
-                return "Applied " + applied + " settings from " + path + (skipped.Count > 0 ? " (skipped: " + string.Join(", ", skipped) + ")" : "");
+                return "Type " + type + ": applied " + applied + " settings from " + path + (skipped.Count > 0 ? " (skipped: " + string.Join(", ", skipped) + ")" : "");
             }
             catch (Exception e)
             {
                 Mod.Logger.Warning("IVRWS: couldn't read {0}: {1}", path, e.Message);
                 return "Couldn't read " + path + ": " + e.Message;
+            }
+        }
+
+        /// <summary>
+        /// The material's multipliers: starts from GetMaterialMods (the values in code), then any values in its
+        /// Materials/&lt;Material&gt;_Material.json replace them. <paramref name="message"/> is null when there's no file.
+        /// </summary>
+        private MaterialMods LoadMaterialMods(MaterialType material, out string? message)
+        {
+            var mods = GetMaterialMods(material);
+            message = null;
+            if (capi == null) return mods;
+
+            string? json = ReadPhysConfFile(MaterialsFolder, MaterialFileName(material), out string path);
+            if (json == null) return mods;
+
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(json, JsonReadOptions);
+                var values = SectionOrRoot(doc.RootElement, "Multipliers");
+                if (values.ValueKind != System.Text.Json.JsonValueKind.Object) { message = "Ignored " + path + ": no multipliers in it."; return mods; }
+
+                var skipped = new System.Collections.Generic.List<string>();
+                foreach (var entry in values.EnumerateObject())
+                {
+                    var field = Array.Find(MaterialFields, f => string.Equals(f.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+                    if (field != null && entry.Value.ValueKind == System.Text.Json.JsonValueKind.Number
+                        && entry.Value.TryGetSingle(out float f) && float.IsFinite(f) && f >= 0f)
+                        field.SetValue(mods, f);
+                    else
+                        skipped.Add(entry.Name);
+                }
+
+                if (skipped.Count > 0) Mod.Logger.Warning("IVRWS: {0}: skipped unknown or invalid multipliers: {1}", path, string.Join(", ", skipped));
+                message = "Material " + material + " from " + path + ": " + mods + (skipped.Count > 0 ? " (skipped: " + string.Join(", ", skipped) + ")" : "");
+            }
+            catch (Exception e)
+            {
+                Mod.Logger.Warning("IVRWS: couldn't read {0}: {1}", path, e.Message);
+                message = "Couldn't read " + path + ": " + e.Message;
+            }
+            return mods;
+        }
+
+        private static void WriteJson(string path, object value) =>
+            System.IO.File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(value,
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+
+        /// <summary>
+        /// Saves the held item's physics as two files and replies with both paths:
+        /// its item type's settings (without the material multipliers) and its material's multipliers.
+        /// </summary>
+        private TextCommandResult ExportHeldItemPhysConf()
+        {
+            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+            if (stack == null) return TextCommandResult.Error("You're not holding anything to export.");
+
+            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+            if (cfg == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported), so there's nothing to export.");
+
+            ItemType type = GetItemType(stack.Collectible);
+            MaterialType material = GetMaterialType(stack.Collectible);
+            string exported = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
+            // Every setting in InertiaConfig, so new settings are included automatically.
+            // Saved without the material multipliers: those go in the material file and are applied again on load.
+            var unscaled = cfg.Clone();
+            CurrentMaterialMods.RemoveFrom(unscaled);
+            var settings = new System.Collections.Generic.Dictionary<string, object?>();
+            foreach (var prop in PhysConfProps) settings[prop.Name] = prop.GetValue(unscaled);
+
+            var multipliers = new System.Collections.Generic.Dictionary<string, object?>();
+            foreach (var field in MaterialFields) multipliers[field.Name] = field.GetValue(CurrentMaterialMods);
+
+            try
+            {
+                string typePath = System.IO.Path.Combine(PhysConfDir(TypesFolder), TypeFileName(type));
+                WriteJson(typePath, new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    ["ItemType"] = type.ToString(),
+                    ["ExportedFrom"] = stack.GetName() + " (" + stack.Collectible?.Code + ")",
+                    ["Exported"] = exported,
+                    ["Settings"] = settings,
+                });
+
+                string matPath = System.IO.Path.Combine(PhysConfDir(MaterialsFolder), MaterialFileName(material));
+                WriteJson(matPath, new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    ["Material"] = material.ToString(),
+                    ["ExportedFrom"] = stack.GetName() + " (" + stack.Collectible?.Code + ")",
+                    ["Exported"] = exported,
+                    ["Multipliers"] = multipliers,
+                });
+
+                string warn = type == ItemType.ITEM_GENERIC ? " (this item has no detected type, so the type file applies to every unrecognised item)" : "";
+                return TextCommandResult.Success("Exported " + type + " settings to " + typePath + warn + " and " + material + " multipliers to " + matPath);
+            }
+            catch (Exception e)
+            {
+                Mod.Logger.Error("IVRWS export failed: {0}", e);
+                return TextCommandResult.Error("Couldn't write the PhysConf files: " + e.Message);
             }
         }
 
@@ -562,12 +622,16 @@ public class IVRWSModSystem : ModSystem
             if (stack == null) return TextCommandResult.Error("You're not holding anything.");
             if (VrFeatures?.InertiaConfig == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported).");
 
-            if (ReadPhysConf(stack, out string path) == null)
-                return TextCommandResult.Error("No file for " + stack.GetName() + ". Expected " + path + " (make one with .ivrws export).");
-
-            // Same as switching to the item: defaults, then its file, then the material.
-            string msg = AssignWeight(stack) ?? "Nothing applied from " + path;
-            return msg.StartsWith("Couldn't") || msg.StartsWith("Ignored") ? TextCommandResult.Error(msg) : TextCommandResult.Success(msg);
+            // Same as switching to the item: defaults, then its type file, then its material.
+            string? msg = AssignWeight(stack);
+            if (msg == null)
+            {
+                ItemType type = GetItemType(stack.Collectible);
+                MaterialType material = GetMaterialType(stack.Collectible);
+                return TextCommandResult.Error("No files for " + stack.GetName() + ". Expected " + System.IO.Path.Combine(PhysConfDir(TypesFolder), TypeFileName(type))
+                    + " or " + System.IO.Path.Combine(PhysConfDir(MaterialsFolder), MaterialFileName(material)) + " (make them with .ivrws export).");
+            }
+            return msg.Contains("Couldn't") || msg.Contains("Ignored") ? TextCommandResult.Error(msg) : TextCommandResult.Success(msg);
         }
 
         private void OnPlayerSpawn(IClientPlayer player)

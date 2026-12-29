@@ -1,8 +1,5 @@
 {
-  "ItemName": "Ornate gold spear",
-  "ItemCode": "game:spear-generic-ornategold",
   "ItemType": "ITEM_METALSPEAR",
-  "Material": "MAT_GOLD",
   "Settings": {
     "Enabled": true,
     "LeftHand": true,
