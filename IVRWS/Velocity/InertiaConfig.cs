@@ -51,6 +51,38 @@ namespace IVRWS.Velocity
         /// <summary>How strongly drag rotates the item, % (100 = physical for a weight at DragLever, 0 = off).</summary>
         public float DragTurnStrength { get; set; } = 100f;
 
+        /// <summary>
+        /// Metres the weight centre sits to the side of the item's length (+ = right of the grip, - = left).
+        /// With 0 here and in DragUpOffset, drag can only tip the item; an offset lets drag also roll it around its length,
+        /// like an axe head or a flag pulling to one side.
+        /// </summary>
+        public float DragSideOffset { get; set; } = 0f;
+
+        /// <summary>Metres the weight centre sits above (+) or below (-) the item's length. Also lets drag roll the item.</summary>
+        public float DragUpOffset { get; set; } = 0f;
+
+        // ---------- Per-axis rotation (the item's own axes) ----------
+        // % of AngularSpringStrength / AngularDampingRate on each axis (100 = the same as the others).
+        // Pitch = tip up/down, yaw = tip left/right, roll = twist around the item's length.
+
+        /// <summary>Spring strength for tipping up/down, % of AngularSpringStrength.</summary>
+        public float PitchSpringStrength { get; set; } = 100f;
+
+        /// <summary>Spring strength for tipping left/right, % of AngularSpringStrength.</summary>
+        public float YawSpringStrength { get; set; } = 100f;
+
+        /// <summary>Spring strength for twisting around the item's length, % of AngularSpringStrength.</summary>
+        public float RollSpringStrength { get; set; } = 100f;
+
+        /// <summary>Damping for tipping up/down, % of AngularDampingRate.</summary>
+        public float PitchDamping { get; set; } = 100f;
+
+        /// <summary>Damping for tipping left/right, % of AngularDampingRate.</summary>
+        public float YawDamping { get; set; } = 100f;
+
+        /// <summary>Damping for twisting around the item's length, % of AngularDampingRate.</summary>
+        public float RollDamping { get; set; } = 100f;
+
         // ---------- Damping modifiers (less wobble when braced with both hands; apply to linear and angular damping) ----------
 
         // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).

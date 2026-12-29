@@ -163,6 +163,16 @@ public class IVRWSModSystem : ModSystem
         LinearDrag = 2f,
         DragLever = 0.3f,                 // m: grip to the item's weight centre (drag there twists the item back)
         DragTurnStrength = 100f,          // %: how strongly drag rotates the item (0 = off)
+        DragSideOffset = 0f,              // m: weight centre right (+) / left (-) of the item's length (lets drag roll it)
+        DragUpOffset = 0f,                // m: weight centre above (+) / below (-) the item's length (lets drag roll it)
+
+        // Per-axis rotation, % of the angular spring / damping above (pitch = tip up/down, yaw = left/right, roll = twist)
+        PitchSpringStrength = 100f,
+        YawSpringStrength = 100f,
+        RollSpringStrength = 100f,
+        PitchDamping = 100f,
+        YawDamping = 100f,
+        RollDamping = 100f,
 
         // Wobble reduction, % (0 = no effect, 99 = max). They stack, and apply to position and rotation damping.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item

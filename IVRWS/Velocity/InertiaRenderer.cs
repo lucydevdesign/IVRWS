@@ -196,22 +196,34 @@ namespace IVRWS.Velocity
             // Capped so w*hdt stays below 1.8, where this integrator is stable.
             float kMax = (1.8f / hdt) * (1.8f / hdt);
             float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f, kMax);
-            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f, kMax);
+            float kr = wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f;
+
+            // Rotation per axis, in the item's own frame: X = pitch (tip up/down), Y = yaw (tip left/right),
+            // Z = roll (twist around the item's length, which points along -Z).
+            var krAxis = new Vector3(
+                MathF.Min(kr * MathF.Max(0f, cfg.PitchSpringStrength) / 100f, kMax),
+                MathF.Min(kr * MathF.Max(0f, cfg.YawSpringStrength) / 100f, kMax),
+                MathF.Min(kr * MathF.Max(0f, cfg.RollSpringStrength) / 100f, kMax));
 
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
             // dampScale (two-handed grip, lock, spacing) steadies both position and rotation.
             float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate * dampScale) * hdt);
-            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * dampScale) * hdt);
+            float angRate = MathF.Max(0f, cfg.AngularDampingRate * dampScale);
+            var angDecay = new Vector3(
+                MathF.Exp(-angRate * MathF.Max(0f, cfg.PitchDamping) / 100f * hdt),
+                MathF.Exp(-angRate * MathF.Max(0f, cfg.YawDamping) / 100f * hdt),
+                MathF.Exp(-angRate * MathF.Max(0f, cfg.RollDamping) / 100f * hdt));
 
             // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
             float drag = MathF.Max(0f, cfg.LinearDrag);
 
             // Drag torque: the same drag acts on the item's weight centre, DragLever metres out along the grip's
-            // forward axis (-Z). Trailing behind the hand, it twists the item opposite to the way the hand moves.
-            float lever = cfg.DragLever;
+            // forward axis (-Z), plus the side/up offsets. Trailing behind the hand, it twists the item opposite to
+            // the way the hand moves. Along the length alone it can only tip the item; a side/up offset lets it roll it too.
+            var weightCentre = new Vector3(cfg.DragSideOffset, cfg.DragUpOffset, -cfg.DragLever);   // item frame
             float turnScale = MathF.Max(0f, cfg.DragTurnStrength) / 100f;
-            bool dragTurn = drag > 0f && turnScale > 0f && MathF.Abs(lever) > 1e-3f;
+            bool dragTurn = drag > 0f && turnScale > 0f && weightCentre.LengthSquared() > 1e-6f;
 
             for (int i = 0; i < steps; i++)
             {
@@ -223,10 +235,15 @@ namespace IVRWS.Velocity
                 h.Pos += h.Vel * hdt;
 
                 // Angular: error as a rotation vector (axis * angle) from sim to target, in room axes.
+                // Spring and damping are applied per axis in the item's own frame, so pitch, yaw and roll can differ.
                 var err = RotationVector(targetRot * Quaternion.Conjugate(h.Rot));
-                h.AngVel += err * (kr * hdt);
-                h.AngVel *= angDecay;
-                if (dragTurn) ApplyDragTorque(h, drag, lever, turnScale, hdt);
+                var toItem = Quaternion.Conjugate(h.Rot);
+                var errLocal = Vector3.Transform(err, toItem);
+                var angVelLocal = Vector3.Transform(h.AngVel, toItem);
+                angVelLocal += errLocal * krAxis * hdt;
+                angVelLocal *= angDecay;
+                h.AngVel = Vector3.Transform(angVelLocal, h.Rot);
+                if (dragTurn) ApplyDragTorque(h, drag, weightCentre, turnScale, hdt);
                 h.Rot = Quaternion.Normalize(Exp(h.AngVel * hdt) * h.Rot);
             }
 
@@ -238,15 +255,17 @@ namespace IVRWS.Velocity
         /// Quadratic drag on the item's weight centre turned into spin. The centre's velocity is the item's
         /// velocity plus the spin carrying it round (w x r); drag a = -drag*|v|*v there gives torque r x a,
         /// and for a weight on a lever the angular acceleration is (r x a) / |r|^2.
+        /// r x a is always at right angles to r: with r along the item's length that only tips it, while a weight
+        /// centre off to the side gives a part along the length, which rolls it.
         /// </summary>
-        private static void ApplyDragTorque(HandSim h, float drag, float lever, float turnScale, float hdt)
+        private static void ApplyDragTorque(HandSim h, float drag, Vector3 weightCentre, float turnScale, float hdt)
         {
-            var r = Vector3.Transform(-Vector3.UnitZ, h.Rot) * lever;   // grip -> weight centre, room space
+            var r = Vector3.Transform(weightCentre, h.Rot);   // grip -> weight centre, room space
             var vc = h.Vel + Vector3.Cross(h.AngVel, r);
             float speed = vc.Length();
             if (speed < 1e-5f) return;
 
-            var alpha = Vector3.Cross(r, vc * (-drag * speed)) * (turnScale / (lever * lever));
+            var alpha = Vector3.Cross(r, vc * (-drag * speed)) * (turnScale / r.LengthSquared());
             // Divide by (1 + rate*dt) so fast spins can't overshoot and flip direction (stable at any setting).
             h.AngVel += alpha * (hdt / (1f + drag * speed * turnScale * hdt));
         }
