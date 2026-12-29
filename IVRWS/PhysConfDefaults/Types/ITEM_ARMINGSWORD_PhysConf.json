@@ -1,0 +1,27 @@
+{
+  "ItemType": "ITEM_ARMINGSWORD",
+  "Settings": {
+    "Enabled": true,
+    "LeftHand": true,
+    "RightHand": true,
+    "OnlyWhenHolding": true,
+    "PositionFrequency": 6,
+    "RotationFrequency": 7,
+    "LinearSpringStrength": 100,
+    "AngularSpringStrength": 100,
+    "LinearDampingRate": 50,
+    "AngularDampingRate": 60,
+    "LinearDrag": 2,
+    "DragLever": 0.3,
+    "DragTurnStrength": 100,
+    "TwoHandWobbleReduction": 60,
+    "LockedGripWobbleReduction": 33,
+    "SpreadMin": 0.15,
+    "SpreadMax": 0.7,
+    "SpreadWobbleReduction": 67,
+    "DampingBlendTime": 0.15,
+    "HeldItemFrequencyScale": 0.75,
+    "MaxOffset": 0.25,
+    "MaxAngleDeg": 60
+  }
+}
