@@ -21,7 +21,8 @@ namespace IVRWS.Velocity
         private const int MaxSubSteps = 12;
 
         private readonly VrBridge vr;
-        private readonly Func<InertiaConfig> config;
+        private readonly Func<InertiaConfig> config;              // main hand: also the on/off, hands and two-handed settings
+        private readonly Func<bool, InertiaConfig> handConfig;    // the settings for the item each hand holds
         private readonly HandSim[] hands = { new HandSim(false), new HandSim(true) };
 
         private readonly Vec3f grip = new Vec3f();
@@ -36,17 +37,23 @@ namespace IVRWS.Velocity
         public double RenderOrder => 0;
         public int RenderRange => 0;
 
-        public InertiaRenderer(VrBridge vr, Func<InertiaConfig> config)
+        /// <param name="config">Main-hand settings. Inertia on/off, which hands lag and the two-handed wobble reduction come from these.</param>
+        /// <param name="handConfig">Settings for the item a hand holds (true = right hand): the main or the offhand item's.</param>
+        public InertiaRenderer(VrBridge vr, Func<InertiaConfig> config, Func<bool, InertiaConfig>? handConfig = null)
         {
             this.vr = vr;
             this.config = config;
+            this.handConfig = handConfig ?? (_ => config());
         }
 
         /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
         public float GetLag(bool rightHand) => hands[rightHand ? 1 : 0].Lag;
 
-        /// <summary>Current angular damping multiplier (from two-handed grip, lock and spacing).</summary>
-        public float AngularDampingMultiplier { get; private set; } = 1f;
+        /// <summary>
+        /// Current max-angle multiplier from two-handed grip, lock and spacing (1 = one hand, smaller = the item can tilt
+        /// less far from your hands). Scales MaxAngleDeg, and both springs by its inverse; damping is not changed.
+        /// </summary>
+        public float MaxAngleScale { get; private set; } = 1f;
 
         /// <summary>Distance between the two grips, metres (0 when unknown).</summary>
         public float HandSpacing { get; private set; }
@@ -60,14 +67,15 @@ namespace IVRWS.Velocity
             bool recentered = vr.RecenterCount != recenters;
             recenters = vr.RecenterCount;
 
-            UpdateAngularDampingMultiplier(dt, cfg);
+            UpdateMaxAngleScale(dt, cfg);
 
             foreach (var h in hands)
             {
-                bool active = ShouldSimulate(h.Right, cfg);
+                var hcfg = handConfig(h.Right);   // this hand's item: main hand or offhand settings
+                bool active = ShouldSimulate(h.Right, cfg, hcfg);
 
-                // No pose (no session / untracked) or nothing to fade out: drop the offset.
-                if (!vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot) || (!active && !h.Started))
+                // Not simulating (no pose, grabbed, untracked, inertia off...): drop the offset and reset at once.
+                if (!active || !vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot))
                 {
                     Stop(h);
                     continue;
@@ -78,19 +86,20 @@ namespace IVRWS.Velocity
 
                 if (!h.Started)
                 {
-                    // Starting fresh: spring at the controller, effect fades in from zero.
+                    // Starting fresh: spring at the controller, so there's no lag to jump.
                     ResetState(h, targetPos, targetRot);
-                    h.Weight = 0;
                     h.Started = true;
                 }
-                else if (recentered || dt > cfg.SnapFrameTime)
+                else if (recentered)
                 {
-                    // The room frame moved, or a long hitch: snap so the hand isn't flung.
+                    // The room frame moved: snap so the hand isn't flung.
                     ResetState(h, targetPos, targetRot);
                 }
 
-                float freqScale = vr.HasItemInHand(h.Right) ? cfg.HeldItemFrequencyScale : 1f;
-                Step(h, targetPos, targetRot, dt, cfg, freqScale, AngularDampingMultiplier);
+                ApplyMomentum(h, targetPos, dt, hcfg);
+
+                float freqScale = vr.HasItemInHand(h.Right) ? hcfg.HeldItemFrequencyScale : 1f;
+                Step(h, targetPos, targetRot, dt, hcfg, freqScale, MaxAngleScale);
 
                 // Hand pressed against something: drop the velocity going into the surface (slide, don't bounce).
                 if (vr.TryGetContactPush(h.Right, push) && push.Length() > 1e-4f)
@@ -100,25 +109,14 @@ namespace IVRWS.Velocity
                     if (into < 0) h.Vel -= n * into;
                 }
 
-                // Fade in while active; once inactive, fade out over ResetDelay, then reset.
-                h.Weight = active
-                    ? (cfg.FadeInTime <= 0 ? 1f : MathF.Min(1f, h.Weight + dt / cfg.FadeInTime))
-                    : (cfg.ResetDelay <= 0 ? 0f : MathF.Max(0f, h.Weight - dt / cfg.ResetDelay));
-                if (h.Weight <= 0f && !active)
-                {
-                    Stop(h);
-                    continue;
-                }
-
-                // Offset = simulated pose relative to the controller, scaled by the fade weight.
+                // Offset = simulated pose relative to the controller.
                 // VR Story draws: position = grip + offset, rotation = turn * grip  =>  turn = sim * grip^-1.
-                var d = (h.Pos - targetPos) * h.Weight;
+                var d = h.Pos - targetPos;
                 h.Lag = d.Length();
                 offset.Set(d.X, d.Y, d.Z);
 
                 var t = Quaternion.Normalize(h.Rot * Quaternion.Conjugate(targetRot));
-                if (t.W < 0) t = Quaternion.Negate(t); // shortest path before blending
-                t = Quaternion.Slerp(Quaternion.Identity, t, h.Weight);
+                if (t.W < 0) t = Quaternion.Negate(t); // shortest path
                 turn[0] = t.X; turn[1] = t.Y; turn[2] = t.Z; turn[3] = t.W;
 
                 if (!vr.SetHandOffset(OffsetId, h.Right, offset, turn))
@@ -136,23 +134,62 @@ namespace IVRWS.Velocity
             h.Vel = Vector3.Zero;
             h.Rot = rot;
             h.AngVel = Vector3.Zero;
+            h.PrevTarget = pos;
+            h.HandVel = Vector3.Zero;
         }
 
-        private bool ShouldSimulate(bool right, InertiaConfig cfg)
+        /// <summary>
+        /// Momentum: when the hand slows down, the item is pushed on the way the hand was going, by MomentumStrength %
+        /// of the speed the hand lost, so it carries on a little before the spring pulls it back. The push acts at the
+        /// weight centre (DragLever out along the item), so it also tips the item the way it was moving.
+        /// Only slowing along the direction of travel counts; speeding up or turning adds nothing.
+        /// </summary>
+        private static void ApplyMomentum(HandSim h, Vector3 targetPos, float dt, InertiaConfig cfg)
+        {
+            if (dt <= 1e-5f) return;
+
+            // Hand velocity from the controller's movement, averaged over MomentumSmoothing so jitter doesn't count as slowing.
+            var raw = (targetPos - h.PrevTarget) / dt;
+            h.PrevTarget = targetPos;
+            float blend = cfg.MomentumSmoothing <= 0f ? 1f : 1f - MathF.Exp(-dt / cfg.MomentumSmoothing);
+            var before = h.HandVel;
+            h.HandVel += (raw - before) * blend;
+
+            float strength = MathF.Max(0f, cfg.MomentumStrength) / 100f;
+            float speedBefore = before.Length();
+            if (strength <= 0f || speedBefore < 1e-4f) return;
+
+            var dir = before / speedBefore;
+            float lost = speedBefore - Vector3.Dot(h.HandVel, dir);   // speed lost along the way it was going
+            if (lost <= 0f) return;
+
+            var push = dir * (lost * strength);   // velocity change, m/s
+            h.Vel += push;
+
+            // The same push at the weight centre turns the item: angular velocity change (r x dv) / |r|^2.
+            float turnScale = MathF.Max(0f, cfg.MomentumTurnStrength) / 100f;
+            float lever = cfg.DragLever;
+            if (turnScale <= 0f || MathF.Abs(lever) < 1e-3f) return;
+            var r = Vector3.Transform(-Vector3.UnitZ, h.Rot) * lever;   // grip -> weight centre, room space
+            h.AngVel += Vector3.Cross(r, push) * (turnScale / (lever * lever));
+        }
+
+        private bool ShouldSimulate(bool right, InertiaConfig cfg, InertiaConfig hcfg)
         {
             if (!cfg.Enabled) return false;
             if (right ? !cfg.RightHand : !cfg.LeftHand) return false;
             if (!vr.IsImmersiveActionEnabled(OffsetId)) return false;
             if (!vr.IsHandTracked(right) || vr.IsHandHeldByGrab(right)) return false;
-            if (cfg.OnlyWhenHolding && !vr.HasItemInHand(right)) return false;
+            if (hcfg.OnlyWhenHolding && !vr.HasItemInHand(right)) return false;
             return true;
         }
 
         /// <summary>
         /// Bracing an item with both hands steadies it: a two-handed grip, a snapped (locked) grip and
-        /// a wider hand spacing each multiply the angular damping. Eased so the change isn't a jolt.
+        /// a wider hand spacing each shrink how far the item may tilt from your hands (MaxAngleDeg).
+        /// Eased over DampingBlendTime so the limit closes in smoothly instead of snapping the item straight.
         /// </summary>
-        private void UpdateAngularDampingMultiplier(float dt, InertiaConfig cfg)
+        private void UpdateMaxAngleScale(float dt, InertiaConfig cfg)
         {
             float target = 1f;
             HandSpacing = 0f;
@@ -169,34 +206,34 @@ namespace IVRWS.Velocity
 
             if (TwoHanded)
             {
-                target *= ReductionToMultiplier(cfg.TwoHandWobbleReduction);
-                if (GripLocked) target *= ReductionToMultiplier(cfg.LockedGripWobbleReduction);
+                target *= ReductionToScale(cfg.TwoHandWobbleReduction);
+                if (GripLocked) target *= ReductionToScale(cfg.LockedGripWobbleReduction);
 
                 float range = cfg.SpreadMax - cfg.SpreadMin;
                 float spread = range > 1e-4f
                     ? Math.Clamp((HandSpacing - cfg.SpreadMin) / range, 0f, 1f)
                     : (HandSpacing >= cfg.SpreadMax ? 1f : 0f);
-                target *= ReductionToMultiplier(cfg.SpreadWobbleReduction * spread);
+                target *= ReductionToScale(cfg.SpreadWobbleReduction * spread);
             }
 
-            // Ease toward the target (same exponential form as the damping itself).
+            // Ease toward the target.
             float blend = cfg.DampingBlendTime <= 0 ? 1f : 1f - MathF.Exp(-dt / cfg.DampingBlendTime);
-            AngularDampingMultiplier += (target - AngularDampingMultiplier) * blend;
+            MaxAngleScale += (target - MaxAngleScale) * blend;
         }
 
         public const float MaxWobbleReduction = 99f;
 
-        /// <summary>A % wobble reduction as a damping multiplier: 1 / (1 - r). 60% -> 2.5x.</summary>
-        public static float ReductionToMultiplier(float percent)
+        /// <summary>A % reduction as a max-angle multiplier: 1 - r. 60% -> 0.4 (60 degrees becomes 24).</summary>
+        public static float ReductionToScale(float percent)
         {
             float r = Math.Clamp(percent, 0f, MaxWobbleReduction) / 100f;
-            return 1f / (1f - r);
+            return 1f - r;
         }
 
-        /// <summary>Total wobble reduction, %, for the current multiplier.</summary>
-        public float WobbleReductionPercent => (1f - 1f / MathF.Max(1f, AngularDampingMultiplier)) * 100f;
+        /// <summary>Total max-angle reduction, %, right now.</summary>
+        public float WobbleReductionPercent => (1f - Math.Clamp(MaxAngleScale, 0f, 1f)) * 100f;
 
-        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float angDampScale)
+        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float maxAngleScale)
         {
             // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
@@ -207,30 +244,62 @@ namespace IVRWS.Velocity
             // Spring strength (%) scales stiffness: how hard the item is pulled back.
             // Capped so w*hdt stays below 1.8, where this integrator is stable.
             float kMax = (1.8f / hdt) * (1.8f / hdt);
-            float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f, kMax);
-            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f, kMax);
+            // Two-handed grip also stiffens both springs by the inverse of the max-angle cut (60% smaller angle -> 2.5x spring).
+            float springScale = 1f / MathF.Max(0.01f, maxAngleScale);
+            float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f * springScale, kMax);
+            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f * springScale, kMax);
 
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
             float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
-            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * angDampScale) * hdt);
+            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate) * hdt);
+
+            // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
+            float drag = MathF.Max(0f, cfg.LinearDrag);
+
+            // Drag torque: the same drag acts on the item's weight centre, DragLever metres out along the grip's
+            // forward axis (-Z). Trailing behind the hand, it twists the item opposite to the way the hand moves.
+            float lever = cfg.DragLever;
+            float turnScale = MathF.Max(0f, cfg.DragTurnStrength) / 100f;
+            bool dragTurn = drag > 0f && turnScale > 0f && MathF.Abs(lever) > 1e-3f;
 
             for (int i = 0; i < steps; i++)
             {
                 // Linear: spring pull (semi-implicit Euler), then exponential damping.
                 h.Vel += (targetPos - h.Pos) * (kp * hdt);
                 h.Vel *= linDecay;
+                if (drag > 0f)
+                    h.Vel /= 1f + drag * h.Vel.Length() * hdt;   // implicit form: stable at any speed, never reverses direction
                 h.Pos += h.Vel * hdt;
 
                 // Angular: error as a rotation vector (axis * angle) from sim to target, in room axes.
                 var err = RotationVector(targetRot * Quaternion.Conjugate(h.Rot));
                 h.AngVel += err * (kr * hdt);
                 h.AngVel *= angDecay;
+                if (dragTurn) ApplyDragTorque(h, drag, lever, turnScale, hdt);
                 h.Rot = Quaternion.Normalize(Exp(h.AngVel * hdt) * h.Rot);
             }
 
             ClampPosition(h, targetPos, cfg.MaxOffset);
-            ClampRotation(h, targetRot, cfg.MaxAngleDeg * MathF.PI / 180f);
+            // Two-handed grip, lock and spacing shrink the max angle (maxAngleScale).
+            ClampRotation(h, targetRot, cfg.MaxAngleDeg * maxAngleScale * MathF.PI / 180f);
+        }
+
+        /// <summary>
+        /// Quadratic drag on the item's weight centre turned into spin. The centre's velocity is the item's
+        /// velocity plus the spin carrying it round (w x r); drag a = -drag*|v|*v there gives torque r x a,
+        /// and for a weight on a lever the angular acceleration is (r x a) / |r|^2.
+        /// </summary>
+        private static void ApplyDragTorque(HandSim h, float drag, float lever, float turnScale, float hdt)
+        {
+            var r = Vector3.Transform(-Vector3.UnitZ, h.Rot) * lever;   // grip -> weight centre, room space
+            var vc = h.Vel + Vector3.Cross(h.AngVel, r);
+            float speed = vc.Length();
+            if (speed < 1e-5f) return;
+
+            var alpha = Vector3.Cross(r, vc * (-drag * speed)) * (turnScale / (lever * lever));
+            // Divide by (1 + rate*dt) so fast spins can't overshoot and flip direction (stable at any setting).
+            h.AngVel += alpha * (hdt / (1f + drag * speed * turnScale * hdt));
         }
 
         private static void ClampPosition(HandSim h, Vector3 target, float max)
@@ -280,7 +349,6 @@ namespace IVRWS.Velocity
             if (h.Started) vr.ClearHandOffset(OffsetId, h.Right); // drop now, don't wait for the 0.25 s timeout
             h.Started = false;
             h.Lag = 0;
-            h.Weight = 0;
         }
 
         public void Dispose()
@@ -293,9 +361,9 @@ namespace IVRWS.Velocity
             public readonly bool Right;
             public bool Started;
             public Vector3 Pos, Vel, AngVel;
+            public Vector3 PrevTarget, HandVel;   // controller position last frame, averaged controller velocity
             public Quaternion Rot = Quaternion.Identity;
             public float Lag;
-            public float Weight;  // 0..1 fade of the effect
             public HandSim(bool right) { Right = right; }
         }
     }

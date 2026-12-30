@@ -17,6 +17,8 @@ namespace IVRWS.Velocity
         private VelocityHud? hud;
         private InertiaRenderer? inertia;
         private InertiaConfig inertiaConfig = new InertiaConfig();
+        private InertiaConfig offhandConfig = new InertiaConfig();
+        private VrBridge? bridge;
         private const string ConfigFile = "ivrws-inertia.json";
 
         /// <summary>Latest velocity per hand. Null when VR Story isn't loaded.</summary>
@@ -25,6 +27,31 @@ namespace IVRWS.Velocity
 
         /// <summary>Current inertia settings (live; changes apply next frame).</summary>
         public InertiaConfig InertiaConfig => inertiaConfig;
+
+        /// <summary>
+        /// Puts the live inertia settings back to the ones given in code (IVRWSModSystem.InertiaSettings), straight away.
+        /// Not saved to the config file. Used when the held item changes, before its PhysConf json is applied.
+        /// </summary>
+        public void ResetInertiaToDefaults() => inertiaConfig = codeSettings.Clone();
+
+        /// <summary>
+        /// Settings for the item in the offhand slot (live). Set by IVRWSModSystem.AssignWeight when the offhand item changes.
+        /// Not saved: they come back from the item's PhysConf files.
+        /// </summary>
+        public InertiaConfig OffhandInertiaConfig => offhandConfig;
+
+        /// <summary>Puts the offhand settings back to the ones given in code, before the offhand item's PhysConf json is applied.</summary>
+        public void ResetOffhandInertiaToDefaults() => offhandConfig = codeSettings.Clone();
+
+        /// <summary>
+        /// The settings for the item a VR hand holds: the offhand settings if that hand holds the offhand slot,
+        /// otherwise the main-hand settings. Goes by the slot, so it follows VR Story's left-handed mode.
+        /// </summary>
+        public InertiaConfig GetHandConfig(bool rightHand)
+        {
+            var offSlot = capi.World?.Player?.Entity?.LeftHandItemSlot;
+            return offSlot != null && bridge?.GetHandItemSlot(rightHand) == offSlot ? offhandConfig : inertiaConfig;
+        }
 
         /// <summary>Raised once per frame, on the main thread, after both hands are sampled.</summary>
         public event Action<HandVelocity, HandVelocity>? VelocityUpdated;
@@ -60,7 +87,7 @@ namespace IVRWS.Velocity
 
         private void StartWithVr(ICoreClientAPI api)
         {
-            var bridge = VrBridge.TryCreate(api, out int apiVersion);
+            bridge = VrBridge.TryCreate(api, out int apiVersion);
             if (bridge == null)
             {
                 log.Warning("VR Story API version {0} not supported (need {1}); tracking disabled.",
@@ -80,10 +107,11 @@ namespace IVRWS.Velocity
                 catch { log.Warning("Bad {0}, using the settings from IVRWSModSystem.cs.", ConfigFile); }
             }
             inertiaConfig = saved ?? codeSettings.Clone();
+            offhandConfig = codeSettings.Clone();
             api.StoreModConfig(inertiaConfig, ConfigFile);
             bridge.RegisterImmersiveAction(InertiaRenderer.OffsetId, "Hand inertia",
                 "Drawn hands and held items lag and swing behind your controllers.", true);
-            inertia = new InertiaRenderer(bridge, () => inertiaConfig);
+            inertia = new InertiaRenderer(bridge, () => inertiaConfig, GetHandConfig);
             api.Event.RegisterRenderer(inertia, EnumRenderStage.Before, "ivrws-inertia");
 
             hud = new VelocityHud(api, tracker, inertia);
@@ -134,6 +162,20 @@ namespace IVRWS.Velocity
                 .EndSubCommand();
 
             RegisterInertiaCommands(root, parsers);
+            RegisterOffhandCommands(root, parsers);
+
+            RequireOp(root);
+        }
+
+        /// <summary>
+        /// Only OPs (players whose role has the controlserver privilege, e.g. admin; always you in
+        /// singleplayer) may use the command. Set on the root and every subcommand so none slips through.
+        /// Used for .vrvel and .ivrws.
+        /// </summary>
+        internal static void RequireOp(IChatCommand cmd)
+        {
+            cmd.RequiresPrivilege(Vintagestory.API.Server.Privilege.controlserver);
+            foreach (var sub in cmd.Subcommands) RequireOp(sub);
         }
 
         /// <summary>One adjustable number: command name, help, range, and how to read/write it.</summary>
@@ -154,17 +196,29 @@ namespace IVRWS.Velocity
                 c => c.LinearDampingRate, (c, v) => c.LinearDampingRate = v),
             new("angdamp", "Angular damping per second: angular velocity *= exp(-angdamp * dt)", 0f, 300f,
                 c => c.AngularDampingRate, (c, v) => c.AngularDampingRate = v),
-            new("twohand", "% less wobble while gripping with both hands (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+            new("drag", "Air drag per metre (0 = off): fast moves make the item trail further behind your hand", 0f, 100f,
+                c => c.LinearDrag, (c, v) => c.LinearDrag = v),
+            new("draglever", "Distance from grip to the item's weight centre along your hand, m (0 = drag doesn't rotate it)", -2f, 2f,
+                c => c.DragLever, (c, v) => c.DragLever = v, " m"),
+            new("dragturn", "How strongly drag twists the item against your hand's motion, % (100 = physical)", 0f, 1000f,
+                c => c.DragTurnStrength, (c, v) => c.DragTurnStrength = v, "%"),
+            new("momentum", "When your hand slows, % of the lost speed that pushes the item on the way it was moving (0 = off)", 0f, 300f,
+                c => c.MomentumStrength, (c, v) => c.MomentumStrength = v, "%"),
+            new("momentumturn", "How much the momentum push also tips the item the way it was moving, % (100 = physical, 0 = off)", 0f, 1000f,
+                c => c.MomentumTurnStrength, (c, v) => c.MomentumTurnStrength = v, "%"),
+            new("momentumsmooth", "Seconds of hand movement averaged for momentum (higher = ignores more jitter, pushes later)", 0f, 0.5f,
+                c => c.MomentumSmoothing, (c, v) => c.MomentumSmoothing = v, " s"),
+            new("twohand", "% smaller max angle (and stronger springs) while gripping with both hands (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
                 c => c.TwoHandWobbleReduction, (c, v) => c.TwoHandWobbleReduction = v, "%"),
-            new("locked", "% less wobble again when the two-handed grip snaps/locks on (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+            new("locked", "% smaller max angle again when the two-handed grip snaps/locks on (0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
                 c => c.LockedGripWobbleReduction, (c, v) => c.LockedGripWobbleReduction = v, "%"),
-            new("spreadmin", "Hand spacing (m) below which spacing adds no damping", 0f, 2f,
+            new("spreadmin", "Hand spacing (m) below which spacing doesn't shrink the max angle", 0f, 2f,
                 c => c.SpreadMin, (c, v) => c.SpreadMin = v),
-            new("spreadmax", "Hand spacing (m) at which spacing adds full damping", 0f, 2f,
+            new("spreadmax", "Hand spacing (m) at which spacing shrinks the max angle fully", 0f, 2f,
                 c => c.SpreadMax, (c, v) => c.SpreadMax = v),
-            new("spread", "% less wobble at full hand spacing (scales from spreadmin to spreadmax, 0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
+            new("spread", "% smaller max angle at full hand spacing (scales from spreadmin to spreadmax, 0-99)", 0f, InertiaRenderer.MaxWobbleReduction,
                 c => c.SpreadWobbleReduction, (c, v) => c.SpreadWobbleReduction = v, "%"),
-            new("dampblend", "Seconds damping takes to ease to a new grip/spacing value", 0f, 2f,
+            new("dampblend", "Seconds the max angle takes to ease to a new grip/spacing value", 0f, 2f,
                 c => c.DampingBlendTime, (c, v) => c.DampingBlendTime = v),
             new("held", "Frequency multiplier while holding an item (lower = heavier)", 0.1f, 3f,
                 c => c.HeldItemFrequencyScale, (c, v) => c.HeldItemFrequencyScale = v),
@@ -172,12 +226,6 @@ namespace IVRWS.Velocity
                 c => c.MaxOffset, (c, v) => c.MaxOffset = v),
             new("maxangle", "Largest rotational lag, degrees", 0f, 180f,
                 c => c.MaxAngleDeg, (c, v) => c.MaxAngleDeg = v),
-            new("resetdelay", "Seconds the lag fades out before the spring resets (0 = at once)", 0f, 5f,
-                c => c.ResetDelay, (c, v) => c.ResetDelay = v),
-            new("fadein", "Seconds the lag fades back in when a hand resumes (0 = at once)", 0f, 5f,
-                c => c.FadeInTime, (c, v) => c.FadeInTime = v),
-            new("snaptime", "A frame longer than this many seconds snaps the spring", 0.02f, 2f,
-                c => c.SnapFrameTime, (c, v) => c.SnapFrameTime = v),
         };
 
         private void RegisterInertiaCommands(IChatCommand root, CommandArgumentParsers parsers)
@@ -231,6 +279,52 @@ namespace IVRWS.Velocity
                     .HandleWith(_ => Need(() => { inertiaConfig = codeSettings.Clone(); return SetCfg(_ => { }); }))
                 .EndSubCommand();
             cmd.EndSubCommand();
+        }
+
+        /// <summary>
+        /// ".vrvel offhand ...": the same number settings as ".vrvel inertia", for the item in the offhand.
+        /// Lasts until the offhand item changes (then its PhysConf files are applied again); ".ivrws export" saves them along with the main hand.
+        /// </summary>
+        private void RegisterOffhandCommands(IChatCommand root, CommandArgumentParsers parsers)
+        {
+            var cmd = root.BeginSubCommand("offhand")
+                .WithDescription("Inertia settings for the offhand item. No argument = show them")
+                .HandleWith(_ => Need(OffhandStatus));
+
+            foreach (var s in NumSettings)
+            {
+                var setting = s;
+                cmd.BeginSubCommand(setting.Name)
+                    .WithDescription(string.Format(CultureInfo.InvariantCulture, "Offhand: {0}. Range {1:0.###}-{2:0.###}",
+                        setting.Help, setting.Min, setting.Max))
+                    .WithArgs(parsers.Float("value"))
+                    .HandleWith(a => Need(() => { setting.Set(offhandConfig, Math.Clamp((float)a[0], setting.Min, setting.Max)); return OffhandStatus(); }))
+                    .EndSubCommand();
+            }
+
+            cmd.BeginSubCommand("spring")
+                    .WithDescription("Offhand: set linear and angular spring strength (%) together")
+                    .WithArgs(parsers.Float("percent"))
+                    .HandleWith(a => Need(() => { offhandConfig.LinearSpringStrength = offhandConfig.AngularSpringStrength = Math.Clamp((float)a[0], 0f, 1000f); return OffhandStatus(); }))
+                .EndSubCommand()
+                .BeginSubCommand("damp")
+                    .WithDescription("Offhand: set linear and angular damping (per second) together")
+                    .WithArgs(parsers.Float("ratio"))
+                    .HandleWith(a => Need(() => { offhandConfig.LinearDampingRate = offhandConfig.AngularDampingRate = Math.Clamp((float)a[0], 0f, 300f); return OffhandStatus(); }))
+                .EndSubCommand()
+                .BeginSubCommand("defaults")
+                    .WithDescription("Offhand: restore the inertia settings written in IVRWSModSystem.cs")
+                    .HandleWith(_ => Need(() => { offhandConfig = codeSettings.Clone(); return OffhandStatus(); }))
+                .EndSubCommand();
+            cmd.EndSubCommand();
+        }
+
+        private string OffhandStatus()
+        {
+            var sb = new System.Text.StringBuilder("Offhand inertia (on/off, hands and two-handed settings follow .vrvel inertia)");
+            foreach (var s in NumSettings)
+                sb.AppendFormat(CultureInfo.InvariantCulture, "\n  {0} = {1:0.###}{2}", s.Name, s.Get(offhandConfig), s.Unit);
+            return sb.ToString();
         }
 
         private string SetCfg(Action<InertiaConfig> change)
