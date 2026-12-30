@@ -88,6 +88,8 @@ namespace IVRWS.Velocity
                     ResetState(h, targetPos, targetRot);
                 }
 
+                ApplyMomentum(h, targetPos, dt, cfg);
+
                 float freqScale = vr.HasItemInHand(h.Right) ? cfg.HeldItemFrequencyScale : 1f;
                 Step(h, targetPos, targetRot, dt, cfg, freqScale, AngularDampingMultiplier);
 
@@ -124,6 +126,44 @@ namespace IVRWS.Velocity
             h.Vel = Vector3.Zero;
             h.Rot = rot;
             h.AngVel = Vector3.Zero;
+            h.PrevTarget = pos;
+            h.HandVel = Vector3.Zero;
+        }
+
+        /// <summary>
+        /// Momentum: when the hand slows down, the item is pushed on the way the hand was going, by MomentumStrength %
+        /// of the speed the hand lost, so it carries on a little before the spring pulls it back. The push acts at the
+        /// weight centre (DragLever out along the item), so it also tips the item the way it was moving.
+        /// Only slowing along the direction of travel counts; speeding up or turning adds nothing.
+        /// </summary>
+        private static void ApplyMomentum(HandSim h, Vector3 targetPos, float dt, InertiaConfig cfg)
+        {
+            if (dt <= 1e-5f) return;
+
+            // Hand velocity from the controller's movement, averaged over MomentumSmoothing so jitter doesn't count as slowing.
+            var raw = (targetPos - h.PrevTarget) / dt;
+            h.PrevTarget = targetPos;
+            float blend = cfg.MomentumSmoothing <= 0f ? 1f : 1f - MathF.Exp(-dt / cfg.MomentumSmoothing);
+            var before = h.HandVel;
+            h.HandVel += (raw - before) * blend;
+
+            float strength = MathF.Max(0f, cfg.MomentumStrength) / 100f;
+            float speedBefore = before.Length();
+            if (strength <= 0f || speedBefore < 1e-4f) return;
+
+            var dir = before / speedBefore;
+            float lost = speedBefore - Vector3.Dot(h.HandVel, dir);   // speed lost along the way it was going
+            if (lost <= 0f) return;
+
+            var push = dir * (lost * strength);   // velocity change, m/s
+            h.Vel += push;
+
+            // The same push at the weight centre turns the item: angular velocity change (r x dv) / |r|^2.
+            float turnScale = MathF.Max(0f, cfg.MomentumTurnStrength) / 100f;
+            float lever = cfg.DragLever;
+            if (turnScale <= 0f || MathF.Abs(lever) < 1e-3f) return;
+            var r = Vector3.Transform(-Vector3.UnitZ, h.Rot) * lever;   // grip -> weight centre, room space
+            h.AngVel += Vector3.Cross(r, push) * (turnScale / (lever * lever));
         }
 
         private bool ShouldSimulate(bool right, InertiaConfig cfg)
@@ -310,6 +350,7 @@ namespace IVRWS.Velocity
             public readonly bool Right;
             public bool Started;
             public Vector3 Pos, Vel, AngVel;
+            public Vector3 PrevTarget, HandVel;   // controller position last frame, averaged controller velocity
             public Quaternion Rot = Quaternion.Identity;
             public float Lag;
             public HandSim(bool right) { Right = right; }

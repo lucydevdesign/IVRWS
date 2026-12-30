@@ -51,6 +51,21 @@ namespace IVRWS.Velocity
         /// <summary>How strongly drag rotates the item, % (100 = physical for a weight at DragLever, 0 = off).</summary>
         public float DragTurnStrength { get; set; } = 100f;
 
+        /// <summary>
+        /// Momentum, % (0 = off): when your hand slows down or stops, the item is pushed on in the direction it was
+        /// moving by this much of the speed your hand lost, so it carries on a little before the spring pulls it back.
+        /// </summary>
+        public float MomentumStrength { get; set; } = 25f;
+
+        /// <summary>
+        /// How much the momentum push also rotates the item the way it was moving, % (100 = physical for a weight at
+        /// DragLever, 0 = no rotation). E.g. stopping a swing tips the item's end on past your hand.
+        /// </summary>
+        public float MomentumTurnStrength { get; set; } = 100f;
+
+        /// <summary>Seconds of hand movement averaged to tell the hand slowing from tracking jitter (higher = smoother, later push).</summary>
+        public float MomentumSmoothing { get; set; } = 0.03f;
+
         // ---------- Damping modifiers (less wobble when braced with both hands; apply to linear and angular damping) ----------
 
         // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).

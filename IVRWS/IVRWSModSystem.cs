@@ -164,6 +164,11 @@ public class IVRWSModSystem : ModSystem
         DragLever = 0.3f,                 // m: grip to the item's weight centre (drag there twists the item back)
         DragTurnStrength = 100f,          // %: how strongly drag rotates the item (0 = off)
 
+        // Momentum: when your hand slows or stops, the item carries on the way it was moving
+        MomentumStrength = 25f,           // %: of the speed your hand lost, passed on to the item (0 = off)
+        MomentumTurnStrength = 100f,      // %: how much that push also tips the item the way it was moving (0 = off)
+        MomentumSmoothing = 0.03f,        // s: hand movement averaged to ignore tracking jitter
+
         // Wobble reduction, % (0 = no effect, 99 = max). They stack, and apply to position and rotation damping.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item
         LockedGripWobbleReduction = 33f,  // extra when the two-handed grip snaps on
