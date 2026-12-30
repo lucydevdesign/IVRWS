@@ -91,7 +91,10 @@ public enum ItemType
     ITEM_BASELARD,            // knife-baselard
     ITEM_BOW,                 // bow-*
     ITEM_SLING,               // sling
-    ITEM_SHIELD               // shield-*
+    ITEM_SHIELD,              // shield-*
+
+    // Other held items
+    ITEM_TORCH                // torch-* (crude, basic, cloth; lit, extinct, burned out)
 } 
 public class ItemHandler
 {
@@ -865,6 +868,7 @@ public class IVRWSModSystem : ModSystem
                 case "bow":             return ItemType.ITEM_BOW;
                 case "sling":           return ItemType.ITEM_SLING;
                 case "shield":          return ItemType.ITEM_SHIELD;
+                case "torch":           return ItemType.ITEM_TORCH;   // the torch block (not "torchholder")
 
                 case "hammer":          return ItemType.ITEM_SMITHINGHAMMER;
                 case "hoe":             return ItemType.ITEM_HOE;
