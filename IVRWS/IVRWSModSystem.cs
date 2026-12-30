@@ -401,10 +401,11 @@ public class IVRWSModSystem : ModSystem
 
  
 
-        /// <summary>".ivrws debug" toggles IVRWS chat messages; ".ivrws debug on|off" sets them.</summary>
+        /// <summary>".ivrws debug" toggles IVRWS chat messages; ".ivrws debug on|off" sets them. All .ivrws commands are OP only.</summary>
         private void RegisterChatCommand(ICoreClientAPI api)
         {
-            api.ChatCommands.Create("ivrws")
+            var root = api.ChatCommands.Create("ivrws");
+            root
                 .WithDescription("Immersive VR Weight Sim settings")
                 .BeginSubCommand("debug")
                     .WithDescription("Turn IVRWS debug chat messages on or off (no argument toggles)")
@@ -433,6 +434,8 @@ public class IVRWSModSystem : ModSystem
                     .WithDescription("Reset to defaults and apply the held item's type and material files again (e.g. after editing them)")
                     .HandleWith(_ => LoadHeldItemPhysConfCommand())
                 .EndSubCommand();
+
+            VrFeatures.RequireOp(root);   // OP only, like .vrvel
         }
 
         // ---------------- Physics files (VintagestoryData/IVRWS/PhysConf) ----------------

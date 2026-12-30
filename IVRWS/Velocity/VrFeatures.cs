@@ -163,6 +163,19 @@ namespace IVRWS.Velocity
 
             RegisterInertiaCommands(root, parsers);
             RegisterOffhandCommands(root, parsers);
+
+            RequireOp(root);
+        }
+
+        /// <summary>
+        /// Only OPs (players whose role has the controlserver privilege, e.g. admin; always you in
+        /// singleplayer) may use the command. Set on the root and every subcommand so none slips through.
+        /// Used for .vrvel and .ivrws.
+        /// </summary>
+        internal static void RequireOp(IChatCommand cmd)
+        {
+            cmd.RequiresPrivilege(Vintagestory.API.Server.Privilege.controlserver);
+            foreach (var sub in cmd.Subcommands) RequireOp(sub);
         }
 
         /// <summary>One adjustable number: command name, help, range, and how to read/write it.</summary>
