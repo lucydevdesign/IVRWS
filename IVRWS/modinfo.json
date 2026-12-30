@@ -8,8 +8,8 @@
 		"version": "0.8-alpha",
 		"iconpath":"assets/icon.png",
 		"dependencies": {
-		    "game": "1.23.0-pre.5",
-			"survival": "1.23.0-pre.5"
+		    "game": "1.23.0-rc.1",
+			"survival": "1.23.0-rc.1"
 		
 		}
 }
