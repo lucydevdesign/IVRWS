@@ -49,8 +49,11 @@ namespace IVRWS.Velocity
         /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
         public float GetLag(bool rightHand) => hands[rightHand ? 1 : 0].Lag;
 
-        /// <summary>Current damping multiplier from two-handed grip, lock and spacing. Applies to linear and angular damping.</summary>
-        public float AngularDampingMultiplier { get; private set; } = 1f;
+        /// <summary>
+        /// Current max-angle multiplier from two-handed grip, lock and spacing (1 = one hand, smaller = the item can tilt
+        /// less far from your hands). Scales MaxAngleDeg, and both springs by its inverse; damping is not changed.
+        /// </summary>
+        public float MaxAngleScale { get; private set; } = 1f;
 
         /// <summary>Distance between the two grips, metres (0 when unknown).</summary>
         public float HandSpacing { get; private set; }
@@ -64,7 +67,7 @@ namespace IVRWS.Velocity
             bool recentered = vr.RecenterCount != recenters;
             recenters = vr.RecenterCount;
 
-            UpdateAngularDampingMultiplier(dt, cfg);
+            UpdateMaxAngleScale(dt, cfg);
 
             foreach (var h in hands)
             {
@@ -96,7 +99,7 @@ namespace IVRWS.Velocity
                 ApplyMomentum(h, targetPos, dt, hcfg);
 
                 float freqScale = vr.HasItemInHand(h.Right) ? hcfg.HeldItemFrequencyScale : 1f;
-                Step(h, targetPos, targetRot, dt, hcfg, freqScale, AngularDampingMultiplier);
+                Step(h, targetPos, targetRot, dt, hcfg, freqScale, MaxAngleScale);
 
                 // Hand pressed against something: drop the velocity going into the surface (slide, don't bounce).
                 if (vr.TryGetContactPush(h.Right, push) && push.Length() > 1e-4f)
@@ -183,9 +186,10 @@ namespace IVRWS.Velocity
 
         /// <summary>
         /// Bracing an item with both hands steadies it: a two-handed grip, a snapped (locked) grip and
-        /// a wider hand spacing each multiply the angular damping. Eased so the change isn't a jolt.
+        /// a wider hand spacing each shrink how far the item may tilt from your hands (MaxAngleDeg).
+        /// Eased over DampingBlendTime so the limit closes in smoothly instead of snapping the item straight.
         /// </summary>
-        private void UpdateAngularDampingMultiplier(float dt, InertiaConfig cfg)
+        private void UpdateMaxAngleScale(float dt, InertiaConfig cfg)
         {
             float target = 1f;
             HandSpacing = 0f;
@@ -202,34 +206,34 @@ namespace IVRWS.Velocity
 
             if (TwoHanded)
             {
-                target *= ReductionToMultiplier(cfg.TwoHandWobbleReduction);
-                if (GripLocked) target *= ReductionToMultiplier(cfg.LockedGripWobbleReduction);
+                target *= ReductionToScale(cfg.TwoHandWobbleReduction);
+                if (GripLocked) target *= ReductionToScale(cfg.LockedGripWobbleReduction);
 
                 float range = cfg.SpreadMax - cfg.SpreadMin;
                 float spread = range > 1e-4f
                     ? Math.Clamp((HandSpacing - cfg.SpreadMin) / range, 0f, 1f)
                     : (HandSpacing >= cfg.SpreadMax ? 1f : 0f);
-                target *= ReductionToMultiplier(cfg.SpreadWobbleReduction * spread);
+                target *= ReductionToScale(cfg.SpreadWobbleReduction * spread);
             }
 
-            // Ease toward the target (same exponential form as the damping itself).
+            // Ease toward the target.
             float blend = cfg.DampingBlendTime <= 0 ? 1f : 1f - MathF.Exp(-dt / cfg.DampingBlendTime);
-            AngularDampingMultiplier += (target - AngularDampingMultiplier) * blend;
+            MaxAngleScale += (target - MaxAngleScale) * blend;
         }
 
         public const float MaxWobbleReduction = 99f;
 
-        /// <summary>A % wobble reduction as a damping multiplier: 1 / (1 - r). 60% -> 2.5x.</summary>
-        public static float ReductionToMultiplier(float percent)
+        /// <summary>A % reduction as a max-angle multiplier: 1 - r. 60% -> 0.4 (60 degrees becomes 24).</summary>
+        public static float ReductionToScale(float percent)
         {
             float r = Math.Clamp(percent, 0f, MaxWobbleReduction) / 100f;
-            return 1f / (1f - r);
+            return 1f - r;
         }
 
-        /// <summary>Total wobble reduction, %, for the current multiplier.</summary>
-        public float WobbleReductionPercent => (1f - 1f / MathF.Max(1f, AngularDampingMultiplier)) * 100f;
+        /// <summary>Total max-angle reduction, %, right now.</summary>
+        public float WobbleReductionPercent => (1f - Math.Clamp(MaxAngleScale, 0f, 1f)) * 100f;
 
-        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float dampScale)
+        private static void Step(HandSim h, Vector3 targetPos, Quaternion targetRot, float dt, InertiaConfig cfg, float freqScale, float maxAngleScale)
         {
             // Spring stiffness from natural frequency (w = 2*pi*f): k = w^2 (per unit mass).
             float wp = 2f * MathF.PI * MathF.Max(0.1f, cfg.PositionFrequency * freqScale);
@@ -240,14 +244,15 @@ namespace IVRWS.Velocity
             // Spring strength (%) scales stiffness: how hard the item is pulled back.
             // Capped so w*hdt stays below 1.8, where this integrator is stable.
             float kMax = (1.8f / hdt) * (1.8f / hdt);
-            float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f, kMax);
-            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f, kMax);
+            // Two-handed grip also stiffens both springs by the inverse of the max-angle cut (60% smaller angle -> 2.5x spring).
+            float springScale = 1f / MathF.Max(0.01f, maxAngleScale);
+            float kp = MathF.Min(wp * wp * MathF.Max(0f, cfg.LinearSpringStrength) / 100f * springScale, kMax);
+            float kr = MathF.Min(wr * wr * MathF.Max(0f, cfg.AngularSpringStrength) / 100f * springScale, kMax);
 
             // Damping as exponential decay: amplitude *= exp(-damping * dt).
             // Frame-rate independent: velocity keeps exp(-damping) of itself per second.
-            // dampScale (two-handed grip, lock, spacing) steadies both position and rotation.
-            float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate * dampScale) * hdt);
-            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate * dampScale) * hdt);
+            float linDecay = MathF.Exp(-MathF.Max(0f, cfg.LinearDampingRate) * hdt);
+            float angDecay = MathF.Exp(-MathF.Max(0f, cfg.AngularDampingRate) * hdt);
 
             // Air drag (quadratic): dv/dt = -drag * |v| * v. Opposes the item's motion, so it trails the hand more the faster it moves.
             float drag = MathF.Max(0f, cfg.LinearDrag);
@@ -276,7 +281,8 @@ namespace IVRWS.Velocity
             }
 
             ClampPosition(h, targetPos, cfg.MaxOffset);
-            ClampRotation(h, targetRot, cfg.MaxAngleDeg * MathF.PI / 180f);
+            // Two-handed grip, lock and spacing shrink the max angle (maxAngleScale).
+            ClampRotation(h, targetRot, cfg.MaxAngleDeg * maxAngleScale * MathF.PI / 180f);
         }
 
         /// <summary>

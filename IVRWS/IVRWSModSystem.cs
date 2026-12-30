@@ -172,13 +172,13 @@ public class IVRWSModSystem : ModSystem
         MomentumTurnStrength = 100f,      // %: how much that push also tips the item the way it was moving (0 = off)
         MomentumSmoothing = 0.03f,        // s: hand movement averaged to ignore tracking jitter
 
-        // Wobble reduction, % (0 = no effect, 99 = max). They stack, and apply to position and rotation damping.
+        // Two-handed grip: % smaller max angle and stronger springs (60% = 0.4x angle, 2.5x spring). They stack; damping isn't changed.
         TwoHandWobbleReduction = 60f,     // both hands gripping one item
         LockedGripWobbleReduction = 33f,  // extra when the two-handed grip snaps on
         SpreadWobbleReduction = 67f,      // extra at full hand spacing
         SpreadMin = 0.15f,                // m: spacing where the spread bonus starts
         SpreadMax = 0.7f,                 // m: spacing where it is full
-        DampingBlendTime = 0.15f,         // s: how fast damping eases to a new value
+        DampingBlendTime = 0.15f,         // s: how fast the max angle eases to a new value
 
         // Limits
         MaxOffset = 0.25f,                // m

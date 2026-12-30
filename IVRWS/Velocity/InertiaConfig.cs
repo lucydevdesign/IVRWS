@@ -66,31 +66,32 @@ namespace IVRWS.Velocity
         /// <summary>Seconds of hand movement averaged to tell the hand slowing from tracking jitter (higher = smoother, later push).</summary>
         public float MomentumSmoothing { get; set; } = 0.03f;
 
-        // ---------- Damping modifiers (less wobble when braced with both hands; apply to linear and angular damping) ----------
+        // ---------- Two-handed grip (the item can tilt less far when braced with both hands) ----------
 
-        // Each of these is a % wobble reduction (0 = no effect, 99 = almost none left).
-        // A reduction r multiplies angular damping by 1 / (1 - r), and they stack:
-        // 60% then 33% leaves 0.4 * 0.67 = 27% of the wobble.
+        // Each of these is a % reduction of MaxAngleDeg (0 = no effect, 99 = almost no tilt left), and makes both springs
+        // stronger by the same factor (60% smaller angle = 2.5x spring). Damping isn't changed.
+        // A reduction r multiplies the max angle by (1 - r), and they stack:
+        // 60% then 33% leaves 0.4 * 0.67 = 27% of the max angle (60 degrees becomes 16).
 
-        /// <summary>% less wobble while both hands grip one item.</summary>
+        /// <summary>% smaller max angle while both hands grip one item.</summary>
         public float TwoHandWobbleReduction { get; set; } = 60f;
 
-        /// <summary>% less wobble again when the two-handed grip has snapped (locked) on.</summary>
+        /// <summary>% smaller max angle again when the two-handed grip has snapped (locked) on.</summary>
         public float LockedGripWobbleReduction { get; set; } = 33f;
 
-        /// <summary>Hand spacing (metres) at or below which spacing adds no damping.</summary>
+        /// <summary>Hand spacing (metres) at or below which spacing doesn't shrink the max angle.</summary>
         public float SpreadMin { get; set; } = 0.15f;
 
-        /// <summary>Hand spacing (metres) at which spacing adds its full damping.</summary>
+        /// <summary>Hand spacing (metres) at which spacing shrinks the max angle fully.</summary>
         public float SpreadMax { get; set; } = 0.7f;
 
         /// <summary>
-        /// % less wobble at full hand spacing during a two-handed grip. Scales with spacing:
+        /// % smaller max angle at full hand spacing during a two-handed grip. Scales with spacing:
         /// none at SpreadMin, this much at SpreadMax.
         /// </summary>
         public float SpreadWobbleReduction { get; set; } = 67f;
 
-        /// <summary>Seconds the damping takes to ease to a new value when grip or spacing changes (0 = instant).</summary>
+        /// <summary>Seconds the max angle takes to ease to a new value when grip or spacing changes (0 = instant).</summary>
         public float DampingBlendTime { get; set; } = 0.15f;
 
         /// <summary>Holding an item multiplies both frequencies by this (below 1 = held items feel heavier).</summary>
