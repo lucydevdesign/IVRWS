@@ -94,7 +94,8 @@ public enum ItemType
     ITEM_SHIELD,              // shield-*
 
     // Other held items
-    ITEM_TORCH                // torch-* (crude, basic, cloth; lit, extinct, burned out)
+    ITEM_TORCH,               // torch-* (crude, basic, cloth; lit, extinct, burned out)
+    ITEM_FISHINGPOLE          // fishingpole-simple-* (bamboo, wood)
 } 
 public class ItemHandler
 {
@@ -869,6 +870,7 @@ public class IVRWSModSystem : ModSystem
                 case "sling":           return ItemType.ITEM_SLING;
                 case "shield":          return ItemType.ITEM_SHIELD;
                 case "torch":           return ItemType.ITEM_TORCH;   // the torch block (not "torchholder")
+                case "fishingpole":     return ItemType.ITEM_FISHINGPOLE;
 
                 case "hammer":          return ItemType.ITEM_SMITHINGHAMMER;
                 case "hoe":             return ItemType.ITEM_HOE;
