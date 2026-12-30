@@ -1,3 +1,4 @@
+using Vintagestory.API.Common;
 using Vintagestory.API.Client;
 using Vintagestory.API.MathTools;
 using VRry;
@@ -69,6 +70,9 @@ namespace IVRWS.Velocity
         public bool IsTwoHandedGripLocked() => vr.IsVrTwoHandedGripLocked();
 
         public bool HasItemInHand(bool rightHand) => vr.GetVrHandItemSlot(rightHand)?.Itemstack != null;
+
+        /// <summary>The inventory slot whose item this VR hand holds (the hotbar slot or the offhand slot), or null.</summary>
+        public ItemSlot? GetHandItemSlot(bool rightHand) => vr.GetVrHandItemSlot(rightHand);
 
         public bool RegisterImmersiveAction(string id, string label, string description, bool defaultOn)
             => vr.RegisterVrImmersiveAction(id, label, description, defaultOn);

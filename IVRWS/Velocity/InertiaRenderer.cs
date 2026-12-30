@@ -21,7 +21,8 @@ namespace IVRWS.Velocity
         private const int MaxSubSteps = 12;
 
         private readonly VrBridge vr;
-        private readonly Func<InertiaConfig> config;
+        private readonly Func<InertiaConfig> config;              // main hand: also the on/off, hands and two-handed settings
+        private readonly Func<bool, InertiaConfig> handConfig;    // the settings for the item each hand holds
         private readonly HandSim[] hands = { new HandSim(false), new HandSim(true) };
 
         private readonly Vec3f grip = new Vec3f();
@@ -36,10 +37,13 @@ namespace IVRWS.Velocity
         public double RenderOrder => 0;
         public int RenderRange => 0;
 
-        public InertiaRenderer(VrBridge vr, Func<InertiaConfig> config)
+        /// <param name="config">Main-hand settings. Inertia on/off, which hands lag and the two-handed wobble reduction come from these.</param>
+        /// <param name="handConfig">Settings for the item a hand holds (true = right hand): the main or the offhand item's.</param>
+        public InertiaRenderer(VrBridge vr, Func<InertiaConfig> config, Func<bool, InertiaConfig>? handConfig = null)
         {
             this.vr = vr;
             this.config = config;
+            this.handConfig = handConfig ?? (_ => config());
         }
 
         /// <summary>Drawn-hand lag behind the controller, metres (0 when not active).</summary>
@@ -64,7 +68,8 @@ namespace IVRWS.Velocity
 
             foreach (var h in hands)
             {
-                bool active = ShouldSimulate(h.Right, cfg);
+                var hcfg = handConfig(h.Right);   // this hand's item: main hand or offhand settings
+                bool active = ShouldSimulate(h.Right, cfg, hcfg);
 
                 // Not simulating (no pose, grabbed, untracked, inertia off...): drop the offset and reset at once.
                 if (!active || !vr.IsVrActive || !vr.TryGetGripRoomPose(h.Right, grip, gripRot))
@@ -88,10 +93,10 @@ namespace IVRWS.Velocity
                     ResetState(h, targetPos, targetRot);
                 }
 
-                ApplyMomentum(h, targetPos, dt, cfg);
+                ApplyMomentum(h, targetPos, dt, hcfg);
 
-                float freqScale = vr.HasItemInHand(h.Right) ? cfg.HeldItemFrequencyScale : 1f;
-                Step(h, targetPos, targetRot, dt, cfg, freqScale, AngularDampingMultiplier);
+                float freqScale = vr.HasItemInHand(h.Right) ? hcfg.HeldItemFrequencyScale : 1f;
+                Step(h, targetPos, targetRot, dt, hcfg, freqScale, AngularDampingMultiplier);
 
                 // Hand pressed against something: drop the velocity going into the surface (slide, don't bounce).
                 if (vr.TryGetContactPush(h.Right, push) && push.Length() > 1e-4f)
@@ -166,13 +171,13 @@ namespace IVRWS.Velocity
             h.AngVel += Vector3.Cross(r, push) * (turnScale / (lever * lever));
         }
 
-        private bool ShouldSimulate(bool right, InertiaConfig cfg)
+        private bool ShouldSimulate(bool right, InertiaConfig cfg, InertiaConfig hcfg)
         {
             if (!cfg.Enabled) return false;
             if (right ? !cfg.RightHand : !cfg.LeftHand) return false;
             if (!vr.IsImmersiveActionEnabled(OffsetId)) return false;
             if (!vr.IsHandTracked(right) || vr.IsHandHeldByGrab(right)) return false;
-            if (cfg.OnlyWhenHolding && !vr.HasItemInHand(right)) return false;
+            if (hcfg.OnlyWhenHolding && !vr.HasItemInHand(right)) return false;
             return true;
         }
 

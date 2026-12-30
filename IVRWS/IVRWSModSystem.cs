@@ -188,28 +188,42 @@ public class IVRWSModSystem : ModSystem
     /// The two are separate, so e.g. every metal spear shares one type file and every copper item shares one material file.
     /// Returns a chat message, or null if neither file was found.
     /// </summary>
-    string? AssignWeight(ItemStack? stack)
+    /// <param name="offhand">true: set the offhand item's settings (VrFeatures.OffhandInertiaConfig) instead of the main hand's.
+    /// Both hands read the same files, so a dagger feels the same in either hand.</param>
+    string? AssignWeight(ItemStack? stack, bool offhand = false)
     {
         if (VrFeatures?.InertiaConfig == null) return null; // server side, or VR features not started
 
         // Start from the defaults, so nothing from the previous item is left over.
-        VrFeatures.ResetInertiaToDefaults();
-        if (stack == null) { CurrentMaterialMods = new MaterialMods(); return null; }
+        if (offhand) VrFeatures.ResetOffhandInertiaToDefaults();
+        else VrFeatures.ResetInertiaToDefaults();
+        InertiaConfig cfg = offhand ? VrFeatures.OffhandInertiaConfig : VrFeatures.InertiaConfig;
+        if (stack == null) { SetMaterialMods(offhand, new MaterialMods()); return null; }
 
         // Then the item type's settings.
-        string? typeMsg = ApplyItemTypePhysConf(GetItemType(stack.Collectible));
+        string? typeMsg = ApplyItemTypePhysConf(GetItemType(stack.Collectible), cfg);
 
         // Then the material: multiplies drag, both damping rates and both spring strengths.
         MaterialType material = GetMaterialType(stack.Collectible);
-        CurrentMaterialMods = LoadMaterialMods(material, out string? matMsg);
-        CurrentMaterialMods.ApplyTo(VrFeatures.InertiaConfig);
-        if (matMsg == null && !CurrentMaterialMods.IsNone) matMsg = "Material " + material + ": " + CurrentMaterialMods;
+        var mods = LoadMaterialMods(material, out string? matMsg);
+        SetMaterialMods(offhand, mods);
+        mods.ApplyTo(cfg);
+        if (matMsg == null && !mods.IsNone) matMsg = "Material " + material + ": " + mods;
 
         return typeMsg == null ? matMsg : matMsg == null ? typeMsg : typeMsg + " | " + matMsg;
     }
 
-    /// <summary>The material multipliers in effect for the held item (set by AssignWeight).</summary>
+    /// <summary>The material multipliers in effect for the main-hand item (set by AssignWeight).</summary>
     public MaterialMods CurrentMaterialMods { get; private set; } = new MaterialMods();
+
+    /// <summary>The material multipliers in effect for the offhand item (set by AssignWeight).</summary>
+    public MaterialMods OffhandMaterialMods { get; private set; } = new MaterialMods();
+
+    private void SetMaterialMods(bool offhand, MaterialMods mods)
+    {
+        if (offhand) OffhandMaterialMods = mods;
+        else CurrentMaterialMods = mods;
+    }
 
     /// <summary>
     /// How each material changes the held item's physics. Each value multiplies the setting:
@@ -408,8 +422,8 @@ public class IVRWSModSystem : ModSystem
                     })
                 .EndSubCommand()
                 .BeginSubCommand("export")
-                    .WithDescription("Save the held item's settings to PhysConf/Types/<ItemType>_PhysConf.json and its material multipliers to PhysConf/Materials/<Material>_Material.json")
-                    .HandleWith(_ => ExportHeldItemPhysConf())
+                    .WithDescription("Save the main-hand and offhand items' settings to PhysConf/Types/<ItemType>_PhysConf.json and their material multipliers to PhysConf/Materials/<Material>_Material.json")
+                    .HandleWith(_ => ExportBothHandsPhysConf())
                 .EndSubCommand()
                 .BeginSubCommand("load")
                     .WithDescription("Reset to defaults and apply the held item's type and material files again (e.g. after editing them)")
@@ -480,10 +494,9 @@ public class IVRWSModSystem : ModSystem
         /// Applies the item type's Types/&lt;ItemType&gt;_PhysConf.json to the live inertia config. Only the settings listed in the
         /// file change, so you can delete lines to keep the defaults for them. Returns a short message, or null when there's no file.
         /// </summary>
-        private string? ApplyItemTypePhysConf(ItemType type)
+        private string? ApplyItemTypePhysConf(ItemType type, InertiaConfig cfg)
         {
-            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
-            if (cfg == null || capi == null) return null;
+            if (capi == null) return null;
 
             string? json = ReadPhysConfFile(TypesFolder, TypeFileName(type), out string path);
             if (json == null) return null;
@@ -569,12 +582,41 @@ public class IVRWSModSystem : ModSystem
         /// Saves the held item's physics as two files and replies with both paths:
         /// its item type's settings (without the material multipliers) and its material's multipliers.
         /// </summary>
-        private TextCommandResult ExportHeldItemPhysConf()
+        /// <summary>
+        /// ".ivrws export": exports the main-hand item and the offhand item. An empty hand is skipped.
+        /// If both hands hold the same type or material they share a file; the main hand is written last, so it wins.
+        /// </summary>
+        private TextCommandResult ExportBothHandsPhysConf()
         {
-            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
-            if (stack == null) return TextCommandResult.Error("You're not holding anything to export.");
+            bool hasMain = HandStack(false) != null, hasOff = HandStack(true) != null;
+            if (!hasMain && !hasOff) return TextCommandResult.Error("Both hands are empty, so there's nothing to export.");
 
-            InertiaConfig? cfg = VrFeatures?.InertiaConfig;
+            var off = hasOff ? ExportHeldItemPhysConf(true) : null;
+            var main = hasMain ? ExportHeldItemPhysConf(false) : null;
+
+            var parts = new System.Collections.Generic.List<string>();
+            if (main != null) parts.Add(main.StatusMessage);
+            if (off != null) parts.Add(off.StatusMessage);
+            if (hasMain && hasOff)
+            {
+                var m = HandStack(false)!.Collectible; var o = HandStack(true)!.Collectible;
+                if (GetItemType(m) == GetItemType(o)) parts.Add("Both hands are " + GetItemType(m) + ", so they share that file (main hand's settings kept).");
+                if (GetMaterialType(m) == GetMaterialType(o)) parts.Add("Both hands are " + GetMaterialType(m) + ", so they share that file (main hand's multipliers kept).");
+            }
+            string msg = string.Join("\n", parts);
+
+            bool failed = (main != null && main.Status == EnumCommandStatus.Error) || (off != null && off.Status == EnumCommandStatus.Error);
+            return failed ? TextCommandResult.Error(msg) : TextCommandResult.Success(msg);
+        }
+
+        /// <param name="offhand">Export the offhand item instead. It goes to the same files as the main hand would use for it.</param>
+        private TextCommandResult ExportHeldItemPhysConf(bool offhand = false)
+        {
+            ItemStack? stack = HandStack(offhand);
+            if (stack == null) return TextCommandResult.Error(offhand ? "Your offhand is empty, so there's nothing to export." : "You're not holding anything to export.");
+
+            InertiaConfig? cfg = offhand ? VrFeatures?.OffhandInertiaConfig : VrFeatures?.InertiaConfig;
+            MaterialMods mods = offhand ? OffhandMaterialMods : CurrentMaterialMods;
             if (cfg == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported), so there's nothing to export.");
 
             ItemType type = GetItemType(stack.Collectible);
@@ -584,12 +626,12 @@ public class IVRWSModSystem : ModSystem
             // Every setting in InertiaConfig, so new settings are included automatically.
             // Saved without the material multipliers: those go in the material file and are applied again on load.
             var unscaled = cfg.Clone();
-            CurrentMaterialMods.RemoveFrom(unscaled);
+            mods.RemoveFrom(unscaled);
             var settings = new System.Collections.Generic.Dictionary<string, object?>();
             foreach (var prop in PhysConfProps) settings[prop.Name] = prop.GetValue(unscaled);
 
             var multipliers = new System.Collections.Generic.Dictionary<string, object?>();
-            foreach (var field in MaterialFields) multipliers[field.Name] = field.GetValue(CurrentMaterialMods);
+            foreach (var field in MaterialFields) multipliers[field.Name] = field.GetValue(mods);
 
             try
             {
@@ -612,7 +654,7 @@ public class IVRWSModSystem : ModSystem
                 });
 
                 string warn = type == ItemType.ITEM_GENERIC ? " (this item has no detected type, so the type file applies to every unrecognised item)" : "";
-                return TextCommandResult.Success("Exported " + type + " settings to " + typePath + warn + " and " + material + " multipliers to " + matPath);
+                return TextCommandResult.Success((offhand ? "Offhand: exported " : "Exported ") + type + " settings to " + typePath + warn + " and " + material + " multipliers to " + matPath);
             }
             catch (Exception e)
             {
@@ -621,14 +663,20 @@ public class IVRWSModSystem : ModSystem
             }
         }
 
-        private TextCommandResult LoadHeldItemPhysConfCommand()
+        /// <summary>The item in the main hand (active hotbar slot) or the offhand slot.</summary>
+        private ItemStack? HandStack(bool offhand) => offhand
+            ? capi?.World.Player?.Entity?.LeftHandItemSlot?.Itemstack
+            : capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+
+        private TextCommandResult LoadHeldItemPhysConfCommand(bool offhand = false)
         {
-            ItemStack? stack = capi?.World.Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
-            if (stack == null) return TextCommandResult.Error("You're not holding anything.");
+            ItemStack? stack = HandStack(offhand);
+            if (stack == null) return TextCommandResult.Error(offhand ? "Your offhand is empty." : "You're not holding anything.");
             if (VrFeatures?.InertiaConfig == null) return TextCommandResult.Error("Inertia isn't running (VR Story missing or unsupported).");
 
             // Same as switching to the item: defaults, then its type file, then its material.
-            string? msg = AssignWeight(stack);
+            string? msg = AssignWeight(stack, offhand);
+            if (offhand && msg != null) msg = "Offhand: " + msg;
             if (msg == null)
             {
                 ItemType type = GetItemType(stack.Collectible);
@@ -655,6 +703,11 @@ public class IVRWSModSystem : ModSystem
 
             lastKey = null; // force a report on every spawn (also after death)
             CheckHeldItem();
+
+            // The offhand slot has no change event of its own, so check it a few times a second.
+            lastOffhandKey = null;
+            if (offhandWatcher == 0) offhandWatcher = capi.Event.RegisterGameTickListener(_ => CheckOffhandItem(), 200);
+            CheckOffhandItem();
             
         }
 
@@ -668,6 +721,25 @@ public class IVRWSModSystem : ModSystem
             // Ignore changes to hotbar slots you're not holding.
             if (slotId != capi.World.Player?.InventoryManager?.ActiveHotbarSlotNumber) return;
             CheckHeldItem();
+        }
+
+        private string? lastOffhandKey;
+        private long offhandWatcher;
+
+        /// <summary>Reads the offhand item and, if it changed, gives the offhand that item's inertia settings.</summary>
+        private void CheckOffhandItem()
+        {
+            ItemStack? stack = HandStack(true);
+            string key = stack == null ? "empty" : $"{stack.Class}:{stack.Id}";
+            if (key == lastOffhandKey) return;
+            lastOffhandKey = key;
+
+            Chat(stack == null
+                ? "Your offhand is empty."
+                : $"Offhand: {stack.GetName()} | type: {GetItemType(stack.Collectible)} | material: {GetMaterialType(stack.Collectible)}");
+
+            string? physConf = AssignWeight(stack, true);
+            if (physConf != null) Chat("Offhand: " + physConf);
         }
 
         /// <summary>Reads the held item and reports it if it's different from last time.</summary>
@@ -853,6 +925,7 @@ public class IVRWSModSystem : ModSystem
             {
                 capi.Event.PlayerEntitySpawn -= OnPlayerSpawn;
                 capi.Event.AfterActiveSlotChanged -= OnActiveSlotChanged;
+                if (offhandWatcher != 0) capi.Event.UnregisterGameTickListener(offhandWatcher);
             }
             if (hotbar != null) hotbar.SlotModified -= OnHotbarSlotModified;
             VrFeatures?.Dispose();
