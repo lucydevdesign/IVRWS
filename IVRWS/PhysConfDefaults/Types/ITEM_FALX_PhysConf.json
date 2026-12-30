@@ -14,7 +14,7 @@
     "LinearDrag": 2,
     "DragLever": 0.3,
     "DragTurnStrength": 100,
-    "MomentumStrength": 25,
+    "MomentumStrength": 300,
     "MomentumTurnStrength": 100,
     "MomentumSmoothing": 0.03,
     "TwoHandWobbleReduction": 60,
