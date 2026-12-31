@@ -9,7 +9,7 @@
     "RotationFrequency": 7,
     "LinearSpringStrength": 15,
     "AngularSpringStrength": 50,
-    "LinearDampingRate": 5,
+    "LinearDampingRate": 10,
     "AngularDampingRate": 30,
     "LinearDrag": 2,
     "DragLever": 0.3,
